@@ -1,0 +1,71 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do **not** report security vulnerabilities here — follow [SECURITY.md](https://github.com/ZealHaven/Zeal-JobHunt/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Actual behaviour, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Vacancy fetch / sources
+        - Scoring / filtering
+        - CV or cover-letter generation
+        - AI providers / quota
+        - Auth / sessions / tenancy
+        - PDF export
+        - UI
+        - Docs / setup
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      description: Output of `git rev-parse --short HEAD`, if you run from source.
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Node version, Postgres version, OS, Chrome/Chromium version, `opencode` version, and whether a reverse proxy is in front.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification output
+      description: Relevant output from `npm run verify`, or the gates you ran. Say which ones you could not run and why.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Redact secrets, provider keys, personal data and internal host names before pasting.
+      render: text
+    validations:
+      required: false

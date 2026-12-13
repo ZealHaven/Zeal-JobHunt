@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Signed out · JobHunt</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <script>
+    // Apply the saved theme before first paint so there's no flash.
+    document.documentElement.dataset.theme = localStorage.getItem('jobhunt-theme') || 'dark';
+  </script>
+  <style>
+    .signed-out-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .signed-out-card { width: min(440px, 100%); padding: 28px; }
+    .signed-out-card h1 { margin: 0 0 8px; font-size: 22px; }
+    .signed-out-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    .signed-out-note { margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <main class="signed-out-wrap">
+    <div class="card signed-out-card">
+      <div class="brand" style="margin-bottom:16px">
+        <span class="brand-mark">◈</span><span>JobHunt</span>
+      </div>
+      <h1>You're signed out</h1>
+      <p class="hint">Your JobHunt session has ended. Nothing else was changed.</p>
+      <div class="signed-out-actions">
+        <a class="btn primary big" href="/auth/login">Sign in</a>
+        <a class="btn" href="/auth/login?prompt=select_account">Use a different persona</a>
+      </div>
+      <p class="hint signed-out-note">
+        Zeal Account may still be signed in on this device. Use
+        <a href="__ACCOUNT_URL__" target="_blank" rel="noopener">Zeal Account</a>
+        to sign out of every Zeal product.
+      </p>
+    </div>
+  </main>
+</body>
+</html>

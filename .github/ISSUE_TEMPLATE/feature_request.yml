@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose a change or a new capability
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open this before writing code so the approach can be agreed first. Keep the app dependency-light: runtime code uses Node built-ins and `pg`.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or missing today, and who runs into it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you would like it to work. Mention alternatives you considered.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Vacancy fetch / sources
+        - Scoring / filtering
+        - CV or cover-letter generation
+        - AI providers / quota
+        - Auth / sessions / tenancy
+        - PDF export
+        - UI
+        - Docs / setup
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How it can be verified
+      description: Which gate or smoke test could cover it, and what it needs (Postgres, Account, Chrome, nothing).
+    validations:
+      required: false

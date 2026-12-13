@@ -1,0 +1,9 @@
+{
+  "skills": {
+    "humanizer": {
+      "source": "https://github.com/ZealHaven/Zeal-Skills.git",
+      "path": "humanizer",
+      "ref": "main"
+    }
+  }
+}

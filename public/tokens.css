@@ -1,0 +1,214 @@
+/*
+ * VENDORED — do not edit by hand.
+ * Source: @zeal-haven/design-system v0.5.0 (Design-System/src/styles/tokens.css)
+ * License: MIT. Refresh by re-copying from the Design-System repo when
+ * upgrading; semantic slots + [data-theme] blocks are the theme contract.
+ * Loaded BEFORE /style.css; style.css only aliases these slots.
+ */
+/*
+ * Zeal design tokens — two layers:
+ *
+ *   1. PRIMITIVES (palettes, radius, shadow, typography) — raw material,
+ *      defined once on :root, shared by every theme.
+ *   2. SEMANTIC SLOTS — the THEME CONTRACT below. Components read only these.
+ *
+ * Theming = re-pointing slots in a [data-theme='…'] block. :root holds the
+ * default theme (light); `data-theme="light"` is therefore an implicit no-op.
+ * A theme block may be partial: any slot it omits inherits from :root — but
+ * full-surface themes (dark, high-contrast) must fill every slot.
+ *
+ * To add a theme:
+ *   1. Add its name to ZEAL_THEMES in src/lib/themes.ts (drives the
+ *      Storybook toolbar + the Tokens showcase).
+ *   2. Add a `[data-theme='name'] { … }` block here filling the slots.
+ *   3. Verify it in Storybook → Themes → Tokens (every slot, every theme).
+ *
+ * Required color slots (see also THEME_COLOR_SLOTS in src/lib/themes.ts):
+ *   background  foreground  muted  muted-hover  muted-foreground  border
+ *   card  card-foreground  primary  primary-hover  primary-foreground
+ *   success  success-foreground   warning  warning-foreground
+ *   danger  danger-foreground     info    info-foreground
+ * plus `color-scheme` (native form controls, scrollbars, caret).
+ * Optional extension slots: any primitive (--zeal-radius-*, --zeal-shadow-*,
+ * --zeal-font-*) — override them in a theme block to re-skin shape/typography.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ── Primitives: brand palettes ─────────────────────────────────────── */
+  /* Brand primary (indigo/violet) */
+  --zeal-color-primary-50: #eef2ff;
+  --zeal-color-primary-100: #e0e7ff;
+  --zeal-color-primary-200: #c7d2fe;
+  --zeal-color-primary-300: #a5b4fc;
+  --zeal-color-primary-400: #818cf8;
+  --zeal-color-primary-500: #6366f1;
+  --zeal-color-primary-600: #4f46e5;
+  --zeal-color-primary-700: #4338ca;
+  --zeal-color-primary-800: #3730a3;
+  --zeal-color-primary-900: #312e81;
+  --zeal-color-primary-950: #1e1b4b;
+
+  /* Neutrals */
+  --zeal-color-neutral-0: #ffffff;
+  --zeal-color-neutral-50: #f8fafc;
+  --zeal-color-neutral-100: #f1f5f9;
+  --zeal-color-neutral-200: #e2e8f0;
+  --zeal-color-neutral-300: #cbd5e1;
+  --zeal-color-neutral-400: #94a3b8;
+  --zeal-color-neutral-500: #64748b;
+  --zeal-color-neutral-600: #475569;
+  --zeal-color-neutral-700: #334155;
+  --zeal-color-neutral-800: #1e293b;
+  --zeal-color-neutral-900: #0f172a;
+  --zeal-color-neutral-950: #020617;
+
+  /* Forest (placeholder brand palette for the example theme below) */
+  --zeal-color-forest-50: #f0fdf4;
+  --zeal-color-forest-100: #dcfce7;
+  --zeal-color-forest-200: #bbf7d0;
+  --zeal-color-forest-300: #86efac;
+  --zeal-color-forest-400: #4ade80;
+  --zeal-color-forest-500: #22c55e;
+  --zeal-color-forest-600: #16a34a;
+  --zeal-color-forest-700: #15803d;
+  --zeal-color-forest-800: #166534;
+  --zeal-color-forest-900: #14532d;
+  --zeal-color-forest-950: #052e16;
+
+  /* ── Default theme: light (the theme contract, full-surface) ────────── */
+  --zeal-color-background: var(--zeal-color-neutral-0);
+  --zeal-color-foreground: var(--zeal-color-neutral-900);
+  --zeal-color-muted: var(--zeal-color-neutral-100);
+  --zeal-color-muted-hover: var(--zeal-color-neutral-200);
+  --zeal-color-muted-foreground: var(--zeal-color-neutral-500);
+  --zeal-color-border: var(--zeal-color-neutral-200);
+  --zeal-color-card: var(--zeal-color-neutral-0);
+  --zeal-color-card-foreground: var(--zeal-color-neutral-900);
+
+  --zeal-color-primary: var(--zeal-color-primary-600);
+  --zeal-color-primary-hover: var(--zeal-color-primary-700);
+  --zeal-color-primary-foreground: #ffffff;
+
+  /* Semantic status */
+  --zeal-color-success: #16a34a;
+  --zeal-color-success-foreground: #ffffff;
+  --zeal-color-warning: #d97706;
+  --zeal-color-warning-foreground: #ffffff;
+  --zeal-color-danger: #dc2626;
+  --zeal-color-danger-foreground: #ffffff;
+  --zeal-color-info: #0284c7;
+  --zeal-color-info-foreground: #ffffff;
+
+  /* Radius */
+  --zeal-radius-none: 0;
+  --zeal-radius-sm: 0.25rem;
+  --zeal-radius-md: 0.375rem;
+  --zeal-radius-lg: 0.5rem;
+  --zeal-radius-xl: 0.75rem;
+  --zeal-radius-2xl: 1rem;
+  --zeal-radius-full: 9999px;
+
+  /* Shadows */
+  --zeal-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --zeal-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --zeal-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --zeal-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  /* Typography */
+  --zeal-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --zeal-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  --zeal-text-xs: 0.75rem;
+  --zeal-text-sm: 0.875rem;
+  --zeal-text-base: 1rem;
+  --zeal-text-lg: 1.125rem;
+  --zeal-text-xl: 1.25rem;
+  --zeal-text-2xl: 1.5rem;
+  --zeal-text-3xl: 1.875rem;
+
+  --zeal-leading-tight: 1.25;
+  --zeal-leading-normal: 1.5;
+  --zeal-leading-relaxed: 1.75;
+
+  --zeal-font-weight-normal: 400;
+  --zeal-font-weight-medium: 500;
+  --zeal-font-weight-semibold: 600;
+  --zeal-font-weight-bold: 700;
+}
+
+/* ── Theme: dark (full-surface) ─────────────────────────────────────────
+ * Primitives are inherited; only slots change. Primary steps up to 400 for
+ * contrast on dark surfaces (with near-black foreground text on it), status
+ * colors brighten with dark foregrounds. */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --zeal-color-background: var(--zeal-color-neutral-950);
+  --zeal-color-foreground: var(--zeal-color-neutral-50);
+  --zeal-color-muted: var(--zeal-color-neutral-800);
+  --zeal-color-muted-hover: var(--zeal-color-neutral-700);
+  --zeal-color-muted-foreground: var(--zeal-color-neutral-400);
+  --zeal-color-border: var(--zeal-color-neutral-700);
+  --zeal-color-card: var(--zeal-color-neutral-900);
+  --zeal-color-card-foreground: var(--zeal-color-neutral-50);
+
+  --zeal-color-primary: var(--zeal-color-primary-400);
+  --zeal-color-primary-hover: var(--zeal-color-primary-300);
+  --zeal-color-primary-foreground: var(--zeal-color-neutral-950);
+
+  --zeal-color-success: #4ade80;
+  --zeal-color-success-foreground: var(--zeal-color-neutral-950);
+  --zeal-color-warning: #fbbf24;
+  --zeal-color-warning-foreground: var(--zeal-color-neutral-950);
+  --zeal-color-danger: #f87171;
+  --zeal-color-danger-foreground: var(--zeal-color-neutral-950);
+  --zeal-color-info: #38bdf8;
+  --zeal-color-info-foreground: var(--zeal-color-neutral-950);
+}
+
+/* ── Theme: forest (placeholder — example of a PARTIAL theme) ───────────
+ * A brand swap: 3 slots, nothing else. Every omitted slot inherits the
+ * default theme — this is all it takes to reskin the brand color. */
+[data-theme='forest'] {
+  --zeal-color-primary: var(--zeal-color-forest-600);
+  --zeal-color-primary-hover: var(--zeal-color-forest-700);
+  --zeal-color-primary-foreground: #ffffff;
+}
+
+/* ── Theme: hc (placeholder — example of a FULL-SURFACE theme) ──────────
+ * High contrast: pure black/white surfaces and borders, maximally readable
+ * muted labels, darkened status colors (white text ≥ ~5:1), and shadows
+ * disabled — demonstrating that extension slots (radius/shadow/type) are
+ * themeable too, not just colors. */
+[data-theme='hc'] {
+  color-scheme: light;
+
+  --zeal-color-background: #ffffff;
+  --zeal-color-foreground: #000000;
+  --zeal-color-muted: #e5e5e5;
+  --zeal-color-muted-hover: #d4d4d4;
+  --zeal-color-muted-foreground: #000000;
+  --zeal-color-border: #000000;
+  --zeal-color-card: #ffffff;
+  --zeal-color-card-foreground: #000000;
+
+  --zeal-color-primary: #000000;
+  --zeal-color-primary-hover: #333333;
+  --zeal-color-primary-foreground: #ffffff;
+
+  --zeal-color-success: #007a33;
+  --zeal-color-success-foreground: #ffffff;
+  --zeal-color-warning: #a16207;
+  --zeal-color-warning-foreground: #ffffff;
+  --zeal-color-danger: #b91c1c;
+  --zeal-color-danger-foreground: #ffffff;
+  --zeal-color-info: #0369a1;
+  --zeal-color-info-foreground: #ffffff;
+
+  --zeal-shadow-sm: none;
+  --zeal-shadow-md: none;
+  --zeal-shadow-lg: none;
+  --zeal-shadow-xl: none;
+}

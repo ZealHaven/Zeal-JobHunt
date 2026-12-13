@@ -1,0 +1,53 @@
+{
+  "name": "jobhunt",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Self-hosted job-hunting assistant: fetch vacancies, tailor CVs, generate cover letters.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZealHaven/Zeal-JobHunt.git"
+  },
+  "homepage": "https://github.com/ZealHaven/Zeal-JobHunt#readme",
+  "bugs": {
+    "url": "https://github.com/ZealHaven/Zeal-JobHunt/issues"
+  },
+  "keywords": [
+    "job-search",
+    "resume",
+    "cv",
+    "cover-letter",
+    "self-hosted",
+    "postgresql",
+    "oidc",
+    "agpl"
+  ],
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "skills": "node scripts/skills.mjs",
+    "gate:auth": "node scripts/auth-gate.mjs",
+    "gate:tenant": "node scripts/tenant-gate.mjs",
+    "gate:ai": "node --env-file-if-exists=.env scripts/ai-gate.mjs",
+    "opencode-gate": "node scripts/opencode-gate.mjs",
+    "gate:ai-import": "node --env-file-if-exists=.env scripts/ai-import-gate.mjs",
+    "gate:quota": "node --env-file-if-exists=.env scripts/quota-gate.mjs",
+    "ai:import-env": "node --env-file-if-exists=.env scripts/import-ai-env.mjs",
+    "gate:fetch": "node --env-file-if-exists=.env scripts/fetch-gate.mjs",
+    "gate:pdf": "node scripts/pdf-gate.mjs",
+    "gate:privacy": "node --env-file-if-exists=.env scripts/privacy-gate.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs --all",
+    "check:syntax": "node scripts/check-syntax.mjs",
+    "smoke": "playwright test",
+    "verify": "npm run secret-scan && npm run check:syntax && npm run opencode-gate && npm run gate:ai && npm run gate:ai-import && npm run gate:quota && npm run gate:fetch && npm run gate:pdf && npm run gate:privacy && npm run smoke"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1"
+  }
+}

@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JobHunt</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <script>
+    // Apply the saved theme before first paint so there's no flash.
+    document.documentElement.dataset.theme = localStorage.getItem('jobhunt-theme') || 'dark';
+  </script>
+</head>
+<body>
+  <div class="app-top" id="appTop">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <span>JobHunt</span>
+        <span class="model-picker" id="modelPicker">
+          <button class="model-pill" id="modelPill" title="Change AI model" aria-haspopup="dialog" aria-expanded="false">
+            <span class="model-pill-label" id="modelPillLabel">…</span><span class="model-pill-caret">▾</span>
+          </button>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <div class="account" id="account">
+          <button class="account-btn" id="accountBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Account and actions">
+            <span class="user-avatar" id="userAvatar" aria-hidden="true">◈</span>
+            <span class="account-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="account-menu" id="accountMenu" role="menu" aria-label="Account and actions" hidden>
+            <div class="account-menu-head">
+              <span class="account-menu-name" id="userName">…</span>
+              <span class="account-menu-meta">Zeal Account</span>
+            </div>
+            <div class="sep"></div>
+            <button class="menu-item" id="fetchBtn" type="button" role="menuitem">
+              <span class="menu-item-icon" aria-hidden="true">⬆</span><span class="btn-label">Update vacancies</span>
+            </button>
+            <button class="menu-item" id="themeBtn" type="button" role="menuitem">
+              <span class="menu-item-icon" id="themeIcon" aria-hidden="true">🌙</span><span class="btn-label" id="themeLabel">Dark theme</span>
+            </button>
+            <a class="menu-item" id="logoutBtn" href="/auth/logout" role="menuitem" title="Sign out of JobHunt" hidden>
+              <span class="menu-item-icon" aria-hidden="true">⏻</span><span class="btn-label">Sign out</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="vacancies">Vacancies <span class="count" id="tabCountAll"></span></button>
+      <button class="tab" data-tab="docs">Documents <span class="count" id="tabCountDocs"></span></button>
+      <button class="tab" data-tab="cv">CV</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+  </div>
+
+  <main>
+    <!-- ============================ VACANCIES ============================ -->
+    <section id="tab-vacancies" class="panel active">
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="Search title, company, tag…" autocomplete="off" />
+        <select id="sourceFilter">
+          <option value="">All sources</option>
+          <option value="linkedin">LinkedIn</option>
+          <option value="linkedinpost">LinkedIn Post</option>
+          <option value="workingnomads">Working Nomads</option>
+          <option value="arc">Arc</option>
+          <option value="remotive">Remotive</option>
+          <option value="jobicy">Jobicy</option>
+          <option value="arbeitnow">Arbeitnow</option>
+          <option value="hn">HN Who's hiring</option>
+          <option value="satriocs">KerjaBoard (Satrio)</option>
+          <option value="dealls">Dealls</option>
+          <option value="dxc">DXC</option>
+          <option value="aramco">Aramco</option>
+        </select>
+        <select id="sortSelect" title="Sort by">
+          <option value="value">Sort: value first</option>
+          <option value="newest">Sort: newest first</option>
+        </select>
+        <select id="fitFilter" title="Only show jobs that fit your CV">
+          <option value="">Fit: any</option>
+          <option value="30">Fit ≥ 30</option>
+          <option value="40">Fit ≥ 40</option>
+          <option value="50">Fit ≥ 50 (good match)</option>
+          <option value="60">Fit ≥ 60 (strong)</option>
+          <option value="70">Fit ≥ 70 (excellent)</option>
+        </select>
+        <button class="btn danger" id="scrapBtn" title="Permanently delete jobs below the selected fit threshold">🗑 Scrap below</button>
+        <label class="check"><input type="checkbox" id="starredOnly" /> ★ starred</label>
+        <label class="check" title="Hide jobs you flagged as not suitable">
+          <input type="checkbox" id="hideFlagged" /> 🚫 hide flagged <span class="count" id="flaggedCount"></span>
+        </label>
+        <span class="spacer"></span>
+        <span class="hint" id="fetchStatus"></span>
+      </div>
+
+      <!-- Live progress of the last "Update vacancies" + its result summary -->
+      <div class="fetch-panel" id="fetchPanel" hidden>
+        <div class="fetch-head">
+          <span class="fetch-title" id="fetchTitle">Updating vacancies…</span>
+          <span class="hint" id="fetchMeta"></span>
+          <button class="btn ghost danger" id="fetchCancelBtn" hidden>✕ Cancel update</button>
+        </div>
+        <div class="fetch-sources" id="fetchSources"></div>
+        <div class="fetch-summary" id="fetchSummary" hidden></div>
+      </div>
+
+      <div class="status-pills" id="statusPills"></div>
+
+      <div id="vacancyList" class="list"></div>
+      <div class="empty" id="vacancyEmpty" hidden>
+        <p>No vacancies yet.</p>
+        <p>Open the <strong>account menu</strong> (top right) → <strong>Update vacancies</strong> to pull the latest jobs from 12 free sources.</p>
+      </div>
+    </section>
+
+    <!-- ============================ DOCUMENTS =========================== -->
+    <section id="tab-docs" class="panel">
+      <div class="card generator">
+        <h3>Generate CV + cover letter</h3>
+        <p class="hint">On the Vacancies tab, click <strong>📄 CV + letter</strong> on any job — one click produces a tailored <strong>PDF CV</strong> and a plain-text <strong>cover letter</strong>. Or paste a job description here.</p>
+        <input type="text" id="cvJobTitle" placeholder="Job title (optional)" />
+        <textarea id="cvJobText" rows="5" placeholder="Paste the job description here…"></textarea>
+        <button class="btn primary" id="cvStandaloneBtn"><span class="btn-label">Generate CV + cover letter</span></button>
+      </div>
+      <div class="toolbar">
+        <select id="docKindFilter" title="Filter documents">
+          <option value="">All documents</option>
+          <option value="cv">CV variants</option>
+          <option value="letter">Cover letters</option>
+        </select>
+        <span class="spacer"></span>
+        <span class="hint">CVs download as PDF · cover letters as .txt</span>
+      </div>
+      <div id="docList" class="list"></div>
+      <div class="empty" id="docEmpty" hidden><p>No documents generated yet.</p></div>
+    </section>
+
+    <!-- ============================ CV ================================== -->
+    <section id="tab-cv" class="panel">
+      <div class="toolbar">
+        <div class="dropdown">
+          <button class="btn" id="cvAddBtn" aria-haspopup="menu" aria-expanded="false">＋ Add</button>
+          <div class="menu" id="cvAddMenu" role="menu" hidden>
+            <button role="menuitem" data-cv-add="company">Company <span class="k">timeline</span></button>
+            <button role="menuitem" data-cv-add="role">Role <span class="k">in company</span></button>
+            <button role="menuitem" data-cv-add="bullet">Bullet <span class="k">in role</span></button>
+            <button role="menuitem" data-cv-add="skill">Skill <span class="k">in role</span></button>
+            <button role="menuitem" data-cv-add="project">Project <span class="k">in role</span></button>
+            <div class="sep"></div>
+            <button role="menuitem" data-cv-add="education">Education</button>
+            <button role="menuitem" data-cv-add="import">Import from Markdown…</button>
+          </div>
+        </div>
+
+        <div class="seg" id="cvViewSeg" role="tablist" aria-label="CV view">
+          <button class="active" data-cv-view="edit">Edit</button>
+          <button data-cv-view="preview">Preview</button>
+          <button data-cv-view="raw">Raw</button>
+        </div>
+
+        <span class="hint">Sorted: recent first (auto)</span>
+        <span class="spacer"></span>
+        <span class="hint">Drag ⠿ to reorder bullets</span>
+      </div>
+
+      <div class="cv-stale" id="cvStale" hidden>
+        <span>⚠ <b>data/master-cv.md</b> was changed outside the CV tab (e.g. an external edit). Save overwrites it with this timeline.</span>
+        <button class="btn" id="cvReimportBtn">Re-import from file</button>
+      </div>
+
+      <!-- ---------- EDIT view ---------- -->
+      <div id="cvViewEdit">
+        <div class="cv-layout" id="cvLayout">
+          <div id="cvTimeline"></div>
+
+          <aside class="cv-notes" id="cvNotes" aria-label="Component notes">
+            <div class="cv-notes-head">
+              <div class="cv-notes-path">
+                <div class="p1" id="cvNoteTitle">Notes</div>
+                <div class="p2" id="cvNotePath"></div>
+              </div>
+              <span class="badge" id="cvNoteCount">0 notes</span>
+              <button class="btn ghost" id="cvNotesClose" title="Close">✕</button>
+            </div>
+            <div class="cv-notes-policy">
+              <b>Private.</b> Notes never appear in the exported CV/PDF — they're passed to the generator as context, so tailoring gets sharper over time.
+            </div>
+            <div class="cv-notes-list" id="cvNoteList"></div>
+            <div class="cv-notes-compose">
+              <textarea id="cvNoteInput" placeholder="Add a note — decisions, numbers, stories worth reusing…"></textarea>
+              <div class="row">
+                <span class="hint">Ctrl+Enter to save</span>
+                <button class="btn primary" id="cvNoteAdd">Add note</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ---------- PREVIEW view ---------- -->
+      <div id="cvViewPreview" hidden>
+        <div class="card">
+          <div class="md" id="cvPreviewBody"></div>
+          <p class="hint" id="cvPreviewHint" style="margin-top:14px"></p>
+        </div>
+      </div>
+
+      <!-- Floating save bar: always in view so unsaved work is obvious -->
+      <div class="cv-savebar" id="cvSaveBar" hidden>
+        <span class="dirty" id="cvDirty"><span class="dot"></span><span id="cvDirtyText">All changes saved</span></span>
+        <span class="cv-savehint">Ctrl+S</span>
+        <button class="btn" id="cvRevertBtn" title="Discard unsaved changes and reload the last saved version" disabled>Revert</button>
+        <button class="btn primary big" id="cvSaveBtn"><span class="btn-label">Save</span></button>
+      </div>
+
+      <!-- ---------- RAW view ---------- -->
+      <div id="cvViewRaw" hidden>
+        <div class="card">
+          <p class="hint" style="margin-top:0">Generated from the timeline — the same file scoring, generation and PDF consume (<code>data/master-cv.md</code>). Read-only here; edit the timeline instead.</p>
+          <textarea class="raw-area" id="cvRawArea" readonly spellcheck="false"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ SETTINGS ============================ -->
+    <section id="tab-settings" class="panel">
+      <div class="card" id="aiProvidersCard">
+        <div class="ai-card-head">
+          <h3>AI providers</h3>
+          <button class="btn primary" id="aiAddBtn" type="button">+ Add provider</button>
+        </div>
+        <p class="hint">Each account uses its own provider credentials. Generation runs through the local <code>opencode</code> harness with the selected account's key — the server never spends its own quota on your behalf. You can add several providers and switch the default any time from the <strong>model pill</strong> in the top bar.</p>
+        <div id="aiProviderList" class="ai-provider-list"></div>
+        <div id="aiProviderEmpty" class="ai-empty" hidden>
+          No AI provider configured. Add one to generate CVs, cover letters and chat replies.
+        </div>
+        <form id="aiProviderForm" class="ai-form" hidden>
+          <h4 id="aiFormTitle">Add provider</h4>
+          <div class="ai-grid">
+            <label>Label<input id="aiLabel" type="text" maxlength="60" placeholder="e.g. Gemini, 9Router" required /></label>
+            <label>Type
+              <select id="aiKind">
+                <option value="api-key">API key (OpenAI / Anthropic-compatible)</option>
+                <option value="opencode-auth">OpenCode account (auth export)</option>
+              </select>
+            </label>
+          </div>
+          <div id="aiApiFields">
+            <div class="ai-grid">
+              <label>Protocol
+                <select id="aiProtocol">
+                  <option value="openai">OpenAI-compatible</option>
+                  <option value="anthropic">Anthropic-compatible</option>
+                </select>
+              </label>
+              <label>Base URL<input id="aiBaseUrl" type="text" placeholder="https://…/v1" autocomplete="off" /></label>
+            </div>
+            <div class="ai-grid">
+              <label class="ai-wide">API key<input id="aiApiKey" type="password" autocomplete="off" placeholder="API key" /></label>
+            </div>
+            <p class="hint">OpenAI-compatible base URLs include the version path (e.g. <code>…/v1</code>). Anthropic-compatible uses the API root; <code>/v1</code> is added automatically. Local gateways (9Router, etc.) need <code>AI_ALLOW_PRIVATE_BASE_URLS=true</code> on the server.</p>
+          </div>
+          <div id="aiAuthFields" hidden>
+            <div class="ai-grid">
+              <label class="ai-wide">Auth export JSON
+                <textarea id="aiAuthBundle" rows="5" spellcheck="false" placeholder='[{"integrationID":"opencode-go",…}]'></textarea>
+              </label>
+            </div>
+            <p class="hint">On a machine where you are signed in to opencode, run <code>opencode auth export &lt;provider&gt;</code> and paste the JSON here. It is encrypted at rest and never shown again.</p>
+          </div>
+          <div class="ai-grid">
+            <label class="ai-wide">Model<select id="aiModelSelect" disabled><option value="">Verify first…</option></select></label>
+          </div>
+          <div class="ai-form-actions">
+            <button type="button" class="btn" id="aiVerifyBtn">Verify</button>
+            <button type="submit" class="btn primary" id="aiSaveBtn" disabled>Save</button>
+            <button type="button" class="btn ghost" id="aiCancelBtn">Cancel</button>
+            <span class="ai-form-status" id="aiFormStatus"></span>
+          </div>
+          <p class="ai-form-error" id="aiFormError" hidden></p>
+        </form>
+      </div>
+      <div class="card">
+        <h3>My location</h3>
+        <p class="hint">Jobs restricted to other countries/regions (e.g. "USA Only", "US time zones", "EU", "not considering candidates needing US work authorization") are rejected at fetch time — they never enter your list. "Worldwide"/"APAC"/"Anywhere" jobs are unaffected. Onsite is always open in <strong>Jakarta, Makkah and Madina</strong> — those locations are never penalized.</p>
+        <input type="text" id="locationInput" placeholder="e.g. Indonesia" style="width:100%" />
+        <h3 style="margin-top:16px">Fetch filter</h3>
+        <p class="hint">When fetching vacancies, only jobs scoring at least this fit (against your master CV) are stored. Lower = see more, higher = stricter. 0 disables.</p>
+        <input type="number" id="fetchFitInput" min="0" max="100" step="5" style="width:120px" />
+        <button class="btn primary" id="saveLocBtn"><span class="btn-label">Save</span></button>
+        <h3 style="margin-top:16px">Sharia screen</h3>
+        <p class="hint">Always on, cannot be disabled: vacancies in interest-based finance (banks, lending, conventional insurance), alcohol, gambling, pork, tobacco, adult content/dating and music/entertainment are rejected at fetch time and scrapped from the list on the next update. Islamic-finance jobs (Bank Syariah, takaful) pass.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================== MODAL =============================== -->
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="modalTitle">Document</h2>
+          <div class="hint" id="modalMeta"></div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" id="modalCopy">Copy</button>
+          <button class="btn" id="modalDownload">Download</button>
+          <button class="btn ghost" id="modalClose">✕</button>
+        </div>
+      </div>
+      <div class="modal-tabs" id="modalTabs" hidden></div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <!-- Confirmation modal for cancelling an in-progress update -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal" style="width:min(420px,100%)">
+      <div class="modal-head">
+        <h2 id="confirmTitle">Cancel update?</h2>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage">Stop the current vacancy update? Jobs already processed will be kept.</p>
+      </div>
+      <div class="modal-actions" style="padding:0 20px 20px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="confirmNoBtn">No, keep running</button>
+        <button class="btn danger" id="confirmYesBtn">Yes, cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== CHAT ================================ -->
+  <div class="chat-widget" id="chatWidget">
+    <div class="chat-panel" id="chatPanel" hidden>
+      <div class="chat-head">
+        <span>JobHunt chat</span>
+        <button class="btn ghost" id="chatClose" title="Close">✕</button>
+      </div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="chat-input-row">
+        <textarea id="chatInput" rows="2" placeholder="Ask about features or process…"></textarea>
+        <button class="btn primary" id="chatSend"><span class="btn-label">Send</span></button>
+      </div>
+    </div>
+    <button class="chat-fab" id="chatFab" title="Chat" aria-label="Toggle chat">💬</button>
+  </div>
+  <div class="busy-overlay" id="busy" hidden><div class="spinner"></div><span id="busyText">Working…</span></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
