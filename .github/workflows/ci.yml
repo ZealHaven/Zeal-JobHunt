@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      # Dependency-free checks: no Postgres, Account or Chrome required.
+      - run: npm run secret-scan
+      - run: npm run check:syntax
+      - run: npm run opencode-gate
+
+      # Fetch and verify declared agent skills (sources must be public).
+      - run: npm run skills
+      - run: npm run skills -- --check
+
+      # Gates that need Postgres, OIDC or Chrome, and the Playwright smoke
+      # suite, are run locally via `npm run verify` — see
+      # docs/knowledges/verification.md.

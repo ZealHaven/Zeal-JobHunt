@@ -1,0 +1,32 @@
+# Environment — secrets live here (OIDC client secret, etc.), never in git
+.env
+
+# Runtime data — personal master CV and generated docs
+# (the app re-seeds a template CV on first run; the database lives in Postgres)
+data/*
+!data/.gitkeep
+
+# Dependencies (app has zero runtime deps today; future-proof anyway)
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Agent skills are materialized by scripts/skills.mjs from .opencode/skills.json
+.opencode/skills/
+
+# Internal plans / deployment topology — never published
+docs/private/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/

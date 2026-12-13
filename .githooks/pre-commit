@@ -1,0 +1,4 @@
+#!/bin/sh
+# Pre-commit: scan the staged set for secrets/PII before any commit.
+# Enable once per clone:  git config core.hooksPath .githooks
+node "$(git rev-parse --show-toplevel)/scripts/secret-scan.mjs"
