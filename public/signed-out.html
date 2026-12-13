@@ -31,13 +31,17 @@
       <p class="hint">Your JobHunt session has ended. Nothing else was changed.</p>
       <div class="signed-out-actions">
         <a class="btn primary big" href="/auth/login">Sign in</a>
+        <!-- account-only:start -->
         <a class="btn" href="/auth/login?prompt=select_account">Use a different persona</a>
+        <!-- account-only:end -->
       </div>
+      <!-- account-only:start -->
       <p class="hint signed-out-note">
         Zeal Account may still be signed in on this device. Use
         <a href="__ACCOUNT_URL__" target="_blank" rel="noopener">Zeal Account</a>
         to sign out of every Zeal product.
       </p>
+      <!-- account-only:end -->
     </div>
   </main>
 </body>

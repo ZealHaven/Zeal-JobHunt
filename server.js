@@ -26,12 +26,24 @@ import { exportPersonaData, deletePersonaData, purgeOldDocs } from './lib/privac
 import {
   isConfigured, loginUrl, handleCallback, getSession, destroySession,
   sessionCookie, clearSessionCookie, safeNext, redirectUriFrom, issuerFrom,
+  localAuthEnabled, createLocalSession,
 } from './lib/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 5101);
 const HOST = process.env.HOST || '127.0.0.1';
+
+// Local sign-in has no password, so it must never be reachable off-box.
+// Refuse to start instead of silently exposing an unauthenticated app.
+const LOOPBACK_HOST = /^(localhost|127(?:\.\d{1,3}){3}|::1|\[::1\]|[a-z0-9.-]+\.localhost)$/i;
+if (localAuthEnabled() && !LOOPBACK_HOST.test(HOST)) {
+  console.error(
+    `[jobhunt] JOBHUNT_LOCAL_AUTH is for single-user local use, but HOST=${HOST} is not loopback.\n` +
+    '          Set JOBHUNT_LOCAL_AUTH=0 and configure OIDC_* for a shared deployment.'
+  );
+  process.exit(1);
+}
 
 // Cloudflare's default edge TTL for .js/.css is 4 hours, so after a deploy it
 // can pair a fresh index.html with a stale bundle — which used to throw during
@@ -1431,6 +1443,18 @@ assistant:`;
 
   // ---------------------------------------------------- Zeal Account auth --
   ['GET', /^\/auth\/login$/, async (req, res, ctx) => {
+    // Local mode: no Account round-trip, one fixed persona, loopback only
+    // (enforced at boot). Everything downstream is persona-scoped as usual.
+    if (localAuthEnabled()) {
+      const sid = await createLocalSession();
+      res.writeHead(302, {
+        Location: safeNext(ctx.query.next),
+        'Set-Cookie': sessionCookie(sid, false),
+        'Cache-Control': 'no-store',
+      });
+      res.end();
+      return;
+    }
     if (!isConfigured()) return fail(res, 500, 'OIDC not configured — copy .env.example to .env');
     const target = await loginUrl(
       ctx.query.next,
@@ -1508,9 +1532,14 @@ async function serveStatic(req, res, urlPath) {
   try {
     if (path.extname(filePath) === '.html') {
       const version = await getAssetVersion();
-      const html = (await fsp.readFile(filePath, 'utf8'))
+      let html = (await fsp.readFile(filePath, 'utf8'))
         .replace(/(href|src)="(\/(?:app\.js|style\.css|tokens\.css))"/g, `$1="$2?v=${version}"`)
         .replaceAll('__ACCOUNT_URL__', issuerFrom(req.headers.host));
+      // Local mode has no Account persona picker or Account session to escape
+      // from; drop those controls instead of advertising dead links.
+      if (localAuthEnabled()) {
+        html = html.replace(/<!--\s*account-only:start\s*-->[\s\S]*?<!--\s*account-only:end\s*-->/g, '');
+      }
       // The shell must be revalidated so it always advertises the current
       // asset hashes (Cloudflare already treats extension-less HTML as dynamic).
       res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });

@@ -10,7 +10,17 @@ Copy `.env.example` to `.env` and edit it. `.env` is git-ignored; the app loads 
 | `HOST` | `127.0.0.1` | Bind address. Change to `0.0.0.0` only behind an authenticating reverse proxy. |
 | `CHROME_PATH` | auto-detect | Path to Chrome/Chromium for PDF export. |
 
-## Zeal Account (OIDC) — required for login
+## Sign-in
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `JOBHUNT_LOCAL_AUTH` | off (`0`) | Single-user local sign-in: one fixed persona, no Account round-trip. Enabled by `npm run setup` for fresh clones. Loopback-only — the server refuses to start if `HOST` is not `127.0.0.1`, `localhost` or `::1`. Turn it off and configure OIDC for shared deployments. |
+
+Local sign-in wins over OIDC when both are configured.
+
+## Zeal Account (OIDC) — for shared deployments
+
+Required when `JOBHUNT_LOCAL_AUTH` is off.
 
 | Variable | Purpose |
 |---|---|

@@ -34,6 +34,14 @@ npm run smoke
 
 No host names are baked into the test suite. The OIDC issuer values in `.env` must match what Account advertises for those hosts.
 
+The smoke suite assumes OIDC/anonymous-visitor behaviour, so run it with local sign-in off:
+
+```bash
+JOBHUNT_LOCAL_AUTH=0 npm run smoke
+```
+
+`npm run setup` enables `JOBHUNT_LOCAL_AUTH=1` for fresh clones, so remember to override it for verification runs.
+
 ## Pre-commit protection
 
 `.githooks/pre-commit` runs `scripts/secret-scan.mjs` on the staged set. Enable it once per clone:

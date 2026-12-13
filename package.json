@@ -24,6 +24,7 @@
   ],
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
+    "setup": "node scripts/setup.mjs",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "skills": "node scripts/skills.mjs",
     "gate:auth": "node scripts/auth-gate.mjs",

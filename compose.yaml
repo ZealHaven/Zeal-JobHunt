@@ -1,0 +1,29 @@
+# Optional Postgres for local use. Only needed when you do not already have a
+# Postgres server — `npm run setup` checks the connection and prints the
+# alternative instructions.
+#
+#   docker compose up -d db
+#   # put this in .env:
+#   DATABASE_URL=postgres://jobhunt:jobhunt@127.0.0.1:5433/jobhunt
+#
+# Port 5433 avoids clashing with a Postgres already listening on 5432.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: jobhunt
+      POSTGRES_PASSWORD: jobhunt
+      POSTGRES_DB: jobhunt
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - jobhunt-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobhunt -d jobhunt"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  jobhunt-db:

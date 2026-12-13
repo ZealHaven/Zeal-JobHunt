@@ -5,10 +5,10 @@
 | Requirement | Notes |
 |---|---|
 | Node.js ≥ 22 | Built-in `fetch`; `npm install` pulls `pg` (runtime) and Playwright (dev). |
-| PostgreSQL | Create a role and database for the app; see step 2. |
-| `opencode` v2 | Used with `--standalone` to run generation with the account's own provider credentials. Set `OPENCODE_BIN` if it is not on `PATH`. |
+| PostgreSQL | Use an existing server or the bundled compose file (step 2). |
 | Chrome / Chromium | Only for PDF export. Without it, CVs fall back to Markdown download. |
-| Zeal Account | JobHunt delegates login to an Account OIDC instance. |
+| `opencode` v2 | Only for CV/letter generation. Set `OPENCODE_BIN` if it is not on `PATH`. |
+| Zeal Account | Only for shared/multi-user deployments. Local use needs no Account. |
 
 ## 1. Install and configure
 
@@ -16,62 +16,82 @@
 git clone https://github.com/ZealHaven/Zeal-JobHunt.git
 cd Zeal-JobHunt
 npm install
-cp .env.example .env
+npm run setup
 ```
 
-Edit `.env`. At minimum set:
+`npm run setup` creates `.env` from `.env.example`, generates `DATA_ENCRYPTION_KEY`, enables local single-user sign-in, checks Postgres and applies migrations. It is safe to re-run; an existing `.env` is not overwritten.
 
-- `DATABASE_URL` — e.g. `postgres://jobhunt:jobhunt@127.0.0.1:5432/jobhunt`
-- `DATA_ENCRYPTION_KEY` — generate with `openssl rand -hex 32`; used for CVs and stored provider credentials at rest
-- `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` — match your Account instance
-- `JOBHUNT_ALLOWED_PERSONAS` — leave empty for open entry; set explicit Persona IDs before exposing the app to others
+If you prefer doing it by hand:
 
-See [configuration.md](configuration.md) for the full list, including optional values that already have safe defaults. `.env` is git-ignored; never commit it.
+```bash
+cp .env.example .env
+# set DATABASE_URL, then:
+openssl rand -hex 32   # paste into DATA_ENCRYPTION_KEY
+npm run migrate
+```
 
 ## 2. Create the database
+
+With an existing Postgres:
 
 ```sql
 CREATE ROLE jobhunt LOGIN PASSWORD 'choose-a-password';
 CREATE DATABASE jobhunt OWNER jobhunt;
 ```
 
-Then apply the schema:
+Match that role, password and database in `DATABASE_URL` (the example uses `jobhunt:jobhunt`). Then `npm run migrate` if you did not run `npm run setup`.
+
+Without a local Postgres, start the bundled one:
 
 ```bash
-npm run migrate
+docker compose up -d db
 ```
 
-Migrations are idempotent and live in `migrations/`.
+It listens on `127.0.0.1:5433`, so set:
 
-## 3. Register the OIDC client
+```dotenv
+DATABASE_URL=postgres://jobhunt:jobhunt@127.0.0.1:5433/jobhunt
+```
 
-In your Account instance, register a client with:
+Then run `npm run setup` again.
 
-- client ID matching `OIDC_CLIENT_ID`
-- redirect URI `${APP_ORIGIN}/auth/callback`, where `APP_ORIGIN` is the origin users browse (the live flow derives it from the request `Host` and forwarded scheme; `OIDC_REDIRECT_URI` is only a fallback)
-
-If the app is reachable on more than one host, register a redirect URI for each one. `OIDC_ISSUER_PUBLIC` is optional when the issuer differs by host; see [configuration.md](configuration.md).
-
-## 4. Run
+## 3. Run
 
 ```bash
 npm start                       # node --env-file-if-exists=.env server.js
 ```
 
-Open <http://127.0.0.1:5101>. The default bind is loopback only. To expose the app, set `HOST=0.0.0.0` and put an authenticating reverse proxy in front of it; do not expose it directly.
+Open <http://127.0.0.1:5101>. The default bind is loopback only. To expose the app, set `HOST=0.0.0.0`, disable local sign-in (`JOBHUNT_LOCAL_AUTH=0`), configure OIDC, and put an authenticating reverse proxy in front of it; do not expose it directly.
 
-## 5. First use in the browser
+## 4. First use in the browser
 
-1. Log in through Account. The first signed-in user is mirrored into the local `personas` table.
-2. Open the **CV** tab and build your master CV timeline, or use **Import from Markdown…** to adopt an existing `data/master-cv.md`. A placeholder template is seeded on first run. Everything downstream reads this file, so accuracy matters.
+1. You are signed in automatically as the local user. No Account instance or password is involved.
+2. Open the **CV** tab and build your master CV timeline, or use **Import from Markdown…** to adopt an existing `data/master-cv.md`. A placeholder template is shown on first run. Everything downstream reads this file, so accuracy matters.
 3. Open **Settings → AI providers** and add at least one provider: an API key (OpenAI/Anthropic-compatible, including gateways) or an `opencode auth export` bundle. Verify, pick a model and save. The top-bar model pill switches the default.
 4. Click **Update vacancies** on the main tab. Fetch progress and a retained summary appear under the toolbar.
 
 Your master CV and generated documents under `data/` are local and git-ignored. Retention for generated documents is controlled by `DOC_RETENTION_DAYS`.
 
+Local sign-in is one fixed persona. If you need separate accounts, per-account data isolation or an allowlist, use the shared deployment below.
+
+## Shared multi-user deployment
+
+1. Set `JOBHUNT_LOCAL_AUTH=0` and fill in the `OIDC_*` values in `.env`.
+2. Register an OIDC client in your Account instance with:
+   - client ID matching `OIDC_CLIENT_ID`
+   - redirect URIs for **every host** the app is browsed on: `<origin>/auth/callback`. The live flow derives the URI from the request `Host` and forwarded scheme; `OIDC_REDIRECT_URI` is only a fallback.
+3. Register both `http://127.0.0.1:5101/auth/callback` and `http://localhost:5101/auth/callback` during development — the two hosts are different origins to the OIDC client and a missing one fails with `invalid redirect_uri`.
+4. `OIDC_ISSUER_PUBLIC` is optional; set it when the public issuer differs from the local one (see [configuration.md](configuration.md)).
+5. Set `JOBHUNT_ALLOWED_PERSONAS` to explicit Persona IDs before exposing the app to others; empty allows everyone.
+
+On the first signed-in request the persona is mirrored into the local `personas` table. Login uses a BFF pattern: state/nonce/PKCE verifier and tokens stay server-side; the browser receives an opaque HttpOnly session cookie.
+
 ## Troubleshooting
 
-- **401 on every API call / redirect loop** — check that the Account client ID, secret and issuer match, and that the browsed host's redirect URI is registered.
+- **`JOBHUNT_LOCAL_AUTH is for single-user local use, but HOST=… is not loopback`** — expected. Set `JOBHUNT_LOCAL_AUTH=0` and configure OIDC, or bind to `127.0.0.1`.
+- **`npm run setup` cannot reach Postgres** — it prints the exact `CREATE ROLE` / `CREATE DATABASE` commands; or run `docker compose up -d db` and point `DATABASE_URL` at port 5433.
+- **401 on every API call / redirect loop** — with OIDC, check that the Account client ID, secret and issuer match, and that the browsed host's redirect URI is registered.
+- **`invalid redirect_uri` after clicking Sign in** — the browsed host (e.g. `127.0.0.1`) does not have a registered callback in Account; register it or browse the registered host.
 - **No PDF, only Markdown** — Chrome/Chromium is not on `PATH`; set `CHROME_PATH`.
 - **Generation fails immediately** — the account has no verified provider, or `opencode` is missing/`OPENCODE_BIN` is wrong.
-- **Missing tables** — rerun `npm run migrate`.
+- **Missing tables** — rerun `npm run migrate` (or `npm run setup`).

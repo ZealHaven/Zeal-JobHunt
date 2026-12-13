@@ -20,9 +20,9 @@ Your vacancies, notes and generated documents live in your own Postgres database
 ## Requirements
 
 - Node.js ≥ 22 (built-in `fetch`) and PostgreSQL. The only runtime dependency is `pg`.
-- [`opencode`](https://opencode.ai) v2 on the server (`OPENCODE_BIN` if not on `PATH`). Each account adds its own provider in Settings.
+- [`opencode`](https://opencode.ai) v2 on the server (`OPENCODE_BIN` if not on `PATH`) for AI generation. Each account adds its own provider in Settings.
 - Google Chrome or Chromium for CV → PDF export (`google-chrome` on `PATH`, or set `CHROME_PATH`). Without it, CVs are downloadable as Markdown instead.
-- A [Zeal Account](https://github.com/ZealHaven/Zeal-Account) instance for OIDC login.
+- A [Zeal Account](https://github.com/ZealHaven/Zeal-Account) instance only for shared or multi-user deployments. A fresh clone runs as a single local user without one.
 
 ## Quick start
 
@@ -30,12 +30,15 @@ Your vacancies, notes and generated documents live in your own Postgres database
 git clone https://github.com/ZealHaven/Zeal-JobHunt.git
 cd Zeal-JobHunt
 npm install
-cp .env.example .env          # fill in OIDC, DATABASE_URL, DATA_ENCRYPTION_KEY
-npm run migrate
+npm run setup                 # creates .env, checks Postgres, applies migrations
 npm start
 ```
 
-Open <http://127.0.0.1:5101>. On first use: build your master CV in the CV tab, add an AI provider in Settings, then click **Update vacancies**. Full walkthrough: [local setup](docs/knowledges/local-setup.md).
+Open <http://127.0.0.1:5101>. No Account instance is needed: `npm run setup` enables local single-user sign-in (`JOBHUNT_LOCAL_AUTH=1`), which is loopback-only. On first use: build your master CV in the CV tab, add an AI provider in Settings, then click **Update vacancies**. Full walkthrough: [local setup](docs/knowledges/local-setup.md).
+
+Postgres is the only external service. If you do not have one, `docker compose up -d db` starts a bundled instance on port 5433 (set `DATABASE_URL` accordingly, as printed by `npm run setup`).
+
+For a shared deployment, set `JOBHUNT_LOCAL_AUTH=0` and configure `OIDC_*` against your Account instance; see [local setup](docs/knowledges/local-setup.md#shared-multi-user-deployment).
 
 The app binds to loopback by default; set `HOST` only if you deliberately expose it, and put a reverse proxy with authentication in front of it.
 
