@@ -47,6 +47,7 @@ The app binds to loopback by default; set `HOST` only if you deliberately expose
 | Topic | Document |
 |---|---|
 | Install and first run | [Local setup](docs/knowledges/local-setup.md) |
+| Manual install (step by step) | [INSTALL.md](INSTALL.md) |
 | Environment variables | [Configuration](docs/knowledges/configuration.md) |
 | Modules, data flow, schema | [Architecture](docs/knowledges/architecture.md) |
 | Filtering, scoring, value formula | [Scoring and filtering](docs/knowledges/scoring-and-filtering.md) |
