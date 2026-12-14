@@ -170,6 +170,7 @@ async function loadSettings() {
     defaultModel: s.defaultModel ?? s.model ?? null,
   };
   $('#locationInput').value = s.location || '';
+  $('#onsiteInput').value = s.onsiteCities || '';
   $('#fetchFitInput').value = s.fetchMinFit ?? 40;
   renderAiProviders();
   renderModelPill();
@@ -233,6 +234,12 @@ function renderAiProviders() {
   }
   const missing = $('#aiProviderEmpty');
   if (missing) missing.hidden = providers.length > 0;
+  // First-run onboarding: show until a provider exists or the user dismisses.
+  const onboarding = $('#aiOnboarding');
+  if (onboarding) {
+    const dismissed = localStorage.getItem('jobhunt-ai-onboarding-dismissed') === '1';
+    onboarding.hidden = providers.length > 0 || dismissed;
+  }
 }
 
 // ---------------------------------------------------- provider form/actions
@@ -1105,9 +1112,9 @@ function trackTopbarHeight() {
 
 
 // ------------------------------------------------------------------- CV tab
-// Structured master-CV editor (see docs/knowledges/cv-editor-design.md). The timeline is a
-// projection of data/cv-structure.json; Save renders it to data/master-cv.md,
-// which stays the file scoring / generation / PDF read.
+// Structured master-CV editor (see docs/knowledges/cv-editor-design.md). The
+// timeline and the Markdown render are stored per account in Postgres
+// (cv_structure / cv_master), which is what scoring, generation and PDF read.
 
 const CV_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -1349,7 +1356,7 @@ function cvDateInput(value, act, id, title) {
 function cvEmptyState() {
   return el('div', { class: 'cv-empty' },
     el('p', {}, 'Nothing to show yet.'),
-    el('p', { class: 'hint' }, 'Your master CV (data/master-cv.md) is empty, or could not be parsed. Import it here, or add your timeline entries.'),
+    el('p', { class: 'hint' }, 'Your master CV is empty, or could not be parsed. Import it here, or add your timeline entries.'),
     el('button', { class: 'btn primary', 'data-act': 'import' }, 'Import from Markdown…'),
     el('p', { class: 'hint' }, 'You can also build the timeline from scratch with ＋ Add → Company.')
   );
@@ -1896,7 +1903,7 @@ async function cvSave() {
     }
     cvSetClean();
     cvRenderEdit();
-    toast('Saved — data/master-cv.md regenerated from the timeline', 'success');
+    toast('Saved — your master CV was regenerated from the timeline', 'success');
   } catch (e) {
     toast(`Save failed: ${e.message}`, 'error');
   } finally {
@@ -1908,8 +1915,8 @@ async function cvImport() {
   if (
     cvState.structure &&
     !(await askConfirm(
-      'Re-import from master-cv.md?',
-      'This replaces the timeline with a fresh parse of data/master-cv.md. Notes stored in the timeline are lost.',
+      'Re-import from your master CV?',
+      'This replaces the timeline with a fresh parse of your saved master CV. Notes stored in the timeline are lost.',
       { confirmText: 'Re-import', danger: true }
     ))
   ) return;
@@ -1923,7 +1930,7 @@ async function cvImport() {
     cvState.selected = null;
     cvSetClean();
     cvRenderEdit();
-    toast('Imported from master-cv.md — edit, then Save to regenerate', 'success');
+    toast('Imported from your master CV — edit, then Save to regenerate', 'success');
   } catch (e) {
     toast(`Import failed: ${e.message}`, 'error');
   }
@@ -1939,8 +1946,9 @@ async function loadCv() {
     // derived from the file and the file stays byte-identical until Save.
     if (!data.structure && String(data.markdown || '').trim()) {
       try {
+        // Silent: the first-run toast already tells the user the CV is a
+        // placeholder. Two toasts saying opposite things confused first users.
         data = await api('/api/cv/structure/import', { method: 'POST' });
-        toast('Imported your master CV into the timeline — edit, then Save', 'success');
       } catch {
         /* keep the empty state below */
       }
@@ -1993,8 +2001,8 @@ async function cvRenderView() {
       (m, close, n) => `<${close}h${Number(n) - 1}>`
     );
     $('#cvPreviewHint').textContent = cvState.structure
-      ? `What Save writes to data/master-cv.md${cvState.dirty ? ' — including unsaved changes' : ''}. Notes are absent by design.`
-      : 'Current data/master-cv.md — import on the Edit view to manage this as a timeline.';
+      ? `What Save writes as your master CV${cvState.dirty ? ' — including unsaved changes' : ''}. Notes are absent by design.`
+      : 'Your saved master CV — import on the Edit view to manage this as a timeline.';
   } else {
     $('#cvRawArea').value = markdown;
   }
@@ -3209,6 +3217,15 @@ function startFetchPolling(baseline) {
 }
 
 function bindSettings() {
+  $('#aiOnboardingAdd')?.addEventListener('click', () => {
+    showTab('settings');
+    openProviderForm();
+  });
+  $('#aiOnboardingLater')?.addEventListener('click', () => {
+    localStorage.setItem('jobhunt-ai-onboarding-dismissed', '1');
+    const onboarding = $('#aiOnboarding');
+    if (onboarding) onboarding.hidden = true;
+  });
   $('#aiAddBtn').addEventListener('click', () => openProviderForm());
   $('#aiKind').addEventListener('change', toggleProviderKind);
   $('#aiVerifyBtn').addEventListener('click', verifyProvider);
@@ -3219,16 +3236,18 @@ function bindSettings() {
     const btn = $('#saveLocBtn');
     setBusyBtn(btn, true);
     try {
-      const { location, fetchMinFit } = await api('/api/settings', {
+      const { location, onsiteCities, fetchMinFit } = await api('/api/settings', {
         method: 'PUT',
         body: JSON.stringify({
           location: $('#locationInput').value,
+          onsiteCities: $('#onsiteInput').value,
           fetchMinFit: Number($('#fetchFitInput').value),
         }),
       });
       state.settings.location = location;
+      state.settings.onsiteCities = onsiteCities;
       state.settings.fetchMinFit = fetchMinFit;
-      toast(`Saved — location: ${location}, fetch filter: fit ≥ ${fetchMinFit}`, 'success');
+      toast(`Saved — location: ${location || '(not set)'}, fetch filter: fit ≥ ${fetchMinFit}`, 'success');
       loadVacancies();
     } catch (e) {
       toast(e.message, 'error');
@@ -3364,7 +3383,7 @@ async function boot() {
     await loadSettings();
     const { content } = await api('/api/cv/master');
     if (!String(content || '').trim() || content.includes('[Your Name]')) {
-      toast('Your master CV is empty — fill it in on the CV tab (generations and fit scores use it as the source of truth).');
+      toast('Your CV is still the placeholder template — open the CV tab and replace it (generation and fit scores read it).');
     }
   } catch (e) {
     // api() already navigated to /auth/login on a 401; don't keep wiring a

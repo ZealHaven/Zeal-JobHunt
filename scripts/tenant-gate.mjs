@@ -241,7 +241,7 @@ check(!!bItem && bItem.status === 'new' && bItem.notes === '',
   `got ${bItem?.status} / ${JSON.stringify(bItem?.notes)}`);
 
 const bSet = await B.hop(`${APP}/api/settings`);
-check(bSet.status === 200 && bSet.body?.location === 'Indonesia',
+check(bSet.status === 200 && bSet.body?.location === '',
   `B settings show the default location, not Alpha`,
   `got ${JSON.stringify(bSet.body?.location)}`);
 

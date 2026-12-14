@@ -1,5 +1,8 @@
-# Environment — secrets live here (OIDC client secret, etc.), never in git
+# Environment — secrets live here (OIDC client secret, etc.), never in git.
+# Backups (.env.bak-…) carry the same secrets, so the glob covers them.
 .env
+.env.*
+!.env.example
 
 # Runtime data — personal master CV and generated docs
 # (the app re-seeds a template CV on first run; the database lives in Postgres)

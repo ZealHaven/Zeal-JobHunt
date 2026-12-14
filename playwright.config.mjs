@@ -1,10 +1,14 @@
 import { defineConfig } from '@playwright/test';
+import { appUrl, testEnv } from './e2e/env.mjs';
 
-// Smoke smoke, not the full e2e suite: the app is gated behind Zeal Account, so
-// authenticated flows live in scripts/auth-gate.mjs + tenant-gate.mjs. These
-// tests prove the server boots, the gate responds, and an anonymous visit is
-// handed to Account.
-const APP = process.env.JOBHUNT_APP || 'http://127.0.0.1:5101';
+// Smoke smoke, not the full e2e suite: the app is gated behind a session, so
+// authenticated multi-persona flows live in scripts/auth-gate.mjs +
+// tenant-gate.mjs. These tests prove the server boots, the gate responds, and
+// an anonymous visit is handled (local sign-in or Zeal Account).
+//
+// The URL follows .env: PORT + JOBHUNT_APP are read the same way the server
+// reads them, so a non-default port does not make the runner wait forever.
+const APP = appUrl(testEnv());
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,7 +18,7 @@ export default defineConfig({
   use: { baseURL: APP, headless: true, ignoreHTTPSErrors: true },
   webServer: {
     command: 'node --env-file-if-exists=.env server.js',
-    url: 'http://127.0.0.1:5101/api/health',
+    url: `${APP}/api/health`,
     reuseExistingServer: true,
     timeout: 30_000,
   },

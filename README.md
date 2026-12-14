@@ -34,9 +34,9 @@ npm run setup                 # creates .env, checks Postgres, applies migration
 npm start
 ```
 
-Open <http://127.0.0.1:5101>. No Account instance is needed: `npm run setup` enables local single-user sign-in (`JOBHUNT_LOCAL_AUTH=1`), which is loopback-only. On first use: build your master CV in the CV tab, add an AI provider in Settings, then click **Update vacancies**. Full walkthrough: [local setup](docs/knowledges/local-setup.md).
+Open <http://127.0.0.1:5101>. No Account instance is needed: `npm run setup` enables local single-user sign-in (`JOBHUNT_LOCAL_AUTH=1`), which is loopback-only. On first use: build your master CV in the CV tab, set your country in Settings, add an AI provider in Settings, then click **Update vacancies**. Full walkthrough: [local setup](docs/knowledges/local-setup.md).
 
-Postgres is the only external service. If you do not have one, `docker compose up -d db` starts a bundled instance on port 5433 (set `DATABASE_URL` accordingly, as printed by `npm run setup`).
+Postgres is the only external service. If you do not have one, answer "y" when `npm run setup` offers the bundled instance — it starts Docker Postgres on port 5433 and points `DATABASE_URL` at it.
 
 For a shared deployment, set `JOBHUNT_LOCAL_AUTH=0` and configure `OIDC_*` against your Account instance; see [local setup](docs/knowledges/local-setup.md#shared-multi-user-deployment).
 
@@ -57,6 +57,7 @@ The app binds to loopback by default; set `HOST` only if you deliberately expose
 ## Development
 
 ```bash
+npx playwright install chromium   # once per machine
 npm run verify      # secret scan + syntax + gates + Playwright smoke
 npm run smoke       # Playwright smoke only (needs a running app)
 npm run skills      # materialize declared agent skills

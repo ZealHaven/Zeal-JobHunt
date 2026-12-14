@@ -318,6 +318,15 @@ body {
 }
 .ai-provider-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .btn.small { padding: 5px 9px; font-size: 12px; }
+.ai-onboarding {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 14px 18px; margin: 16px 20px 0;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); font-size: 13px;
+}
+.ai-onboarding[hidden] { display: none; }
+.ai-onboarding-text p { margin: 4px 0 0; color: var(--text-dim); }
+.ai-onboarding-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ai-empty {
   padding: 18px;
   border: 1px dashed var(--border);

@@ -19,7 +19,7 @@ npm install
 npm run setup
 ```
 
-`npm run setup` creates `.env` from `.env.example`, generates `DATA_ENCRYPTION_KEY`, enables local single-user sign-in, checks Postgres and applies migrations. It is safe to re-run; an existing `.env` is not overwritten.
+`npm run setup` creates `.env` from `.env.example`, generates `DATA_ENCRYPTION_KEY`, enables local single-user sign-in, checks Postgres and applies migrations. It is safe to re-run; an existing `.env` is not overwritten. On a terminal it also asks for your country (used to filter locations) and, optionally, an AI provider.
 
 If you prefer doing it by hand:
 
@@ -39,21 +39,15 @@ CREATE ROLE jobhunt LOGIN PASSWORD 'choose-a-password';
 CREATE DATABASE jobhunt OWNER jobhunt;
 ```
 
-Match that role, password and database in `DATABASE_URL` (the example uses `jobhunt:jobhunt`). Then `npm run migrate` if you did not run `npm run setup`.
+Match that role, password and database in `DATABASE_URL` (the example uses `jobhunt:jobhunt`). Then `npm run migrate` if you did not run `npm run setup`. `npm run setup` prints these statements when the server answers but the role/database is missing.
 
-Without a local Postgres, start the bundled one:
+Without a local Postgres, `npm run setup` offers to start the bundled one:
 
 ```bash
-docker compose up -d db
+docker compose up -d db        # or answer "y" in the wizard
 ```
 
-It listens on `127.0.0.1:5433`, so set:
-
-```dotenv
-DATABASE_URL=postgres://jobhunt:jobhunt@127.0.0.1:5433/jobhunt
-```
-
-Then run `npm run setup` again.
+It listens on `127.0.0.1:5433` (5432 is often taken). The wizard rewrites `DATABASE_URL` in `.env` to `postgres://jobhunt:jobhunt@127.0.0.1:5433/jobhunt`, waits for the container and then applies migrations — no manual edit needed.
 
 ## 3. Run
 
@@ -66,11 +60,12 @@ Open <http://127.0.0.1:5101>. The default bind is loopback only. To expose the a
 ## 4. First use in the browser
 
 1. You are signed in automatically as the local user. No Account instance or password is involved.
-2. Open the **CV** tab and build your master CV timeline, or use **Import from Markdown…** to adopt an existing `data/master-cv.md`. A placeholder template is shown on first run. Everything downstream reads this file, so accuracy matters.
+2. Open the **CV** tab and build your master CV timeline, or use **Import from Markdown…** to adopt an existing Markdown CV. A placeholder template is shown on first run. Everything downstream reads it, so accuracy matters.
 3. Open **Settings → AI providers** and add at least one provider: an API key (OpenAI/Anthropic-compatible, including gateways) or an `opencode auth export` bundle. Verify, pick a model and save. The top-bar model pill switches the default.
-4. Click **Update vacancies** on the main tab. Fetch progress and a retained summary appear under the toolbar.
+4. Check **Settings → My location**: your country decides which postings are reachable, and **Onsite cities** lists places you will relocate to (e.g. `Jakarta, Makkah, Madinah`). `npm run setup` asks for the country once.
+5. Click **Update vacancies** on the main tab. Fetch progress and a retained summary appear under the toolbar.
 
-Your master CV and generated documents under `data/` are local and git-ignored. Retention for generated documents is controlled by `DOC_RETENTION_DAYS`.
+Your master CV and generated documents are per account and git-ignored: the CV lives in Postgres (encrypted), generated docs under `data/generated/`. Retention for generated documents is controlled by `DOC_RETENTION_DAYS`.
 
 Local sign-in is one fixed persona. If you need separate accounts, per-account data isolation or an allowlist, use the shared deployment below.
 
@@ -89,9 +84,14 @@ On the first signed-in request the persona is mirrored into the local `personas`
 ## Troubleshooting
 
 - **`JOBHUNT_LOCAL_AUTH is for single-user local use, but HOST=… is not loopback`** — expected. Set `JOBHUNT_LOCAL_AUTH=0` and configure OIDC, or bind to `127.0.0.1`.
-- **`npm run setup` cannot reach Postgres** — it prints the exact `CREATE ROLE` / `CREATE DATABASE` commands; or run `docker compose up -d db` and point `DATABASE_URL` at port 5433.
+- **`cannot start — cannot reach Postgres at …`** — nothing is listening on that host/port. `docker compose up -d db` (then point `DATABASE_URL` at port 5433) or re-run `npm run setup`.
+- **`cannot start — the database … does not exist` / role rejected** — create the role and database (step 2) and match `.env`.
+- **`cannot start — the schema is missing`** — `npm run migrate` (or `npm run setup`).
+- **`npm run smoke` fails with `Executable doesn't exist …`** — Playwright downloads browsers separately: `npx playwright install chromium` once per machine.
+- **`npm run smoke`/`verify` waits for port 5101** — the runner reads `PORT` from `.env`; if you set `JOBHUNT_APP`, it must match the running instance.
 - **401 on every API call / redirect loop** — with OIDC, check that the Account client ID, secret and issuer match, and that the browsed host's redirect URI is registered.
 - **`invalid redirect_uri` after clicking Sign in** — the browsed host (e.g. `127.0.0.1`) does not have a registered callback in Account; register it or browse the registered host.
 - **No PDF, only Markdown** — Chrome/Chromium is not on `PATH`; set `CHROME_PATH`.
 - **Generation fails immediately** — the account has no verified provider, or `opencode` is missing/`OPENCODE_BIN` is wrong.
 - **Missing tables** — rerun `npm run migrate` (or `npm run setup`).
+- **`.env` seems ignored** — an exported shell variable wins over the file (`node --env-file` semantics). `unset HOST PORT DATABASE_URL` or export the value you want.

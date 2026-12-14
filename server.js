@@ -228,9 +228,20 @@ function checkVerifyRate(personaId) {
   if (verifyHits.size > 500) verifyHits.delete(verifyHits.keys().next().value);
 }
 
-/** Candidate's country — jobs restricted to other regions are de-ranked. */
+/** Candidate's country — jobs restricted to other countries are de-ranked.
+ * Empty when the user has not set one (no location filtering). */
 async function myCountry(personaId) {
-  return getSetting(personaId, 'location', 'Indonesia');
+  return getSetting(personaId, 'location', '');
+}
+
+/** Cities the candidate accepts onsite work in, whatever their country. */
+async function myOnsiteCities(personaId) {
+  const raw = await getSetting(personaId, 'onsite_cities', '');
+  return String(raw)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 20);
 }
 
 /** Minimum fit score a job must reach to be stored at fetch time. */
@@ -556,10 +567,11 @@ async function listVacancies(personaId, query) {
   const cv = await readMasterCv(personaId);
   const criteria = await unfitCriteria(personaId);
   const country = await myCountry(personaId);
+  const scoreOpts = { onsiteCities: await myOnsiteCities(personaId) };
   const scored = query.sort === 'newest'
-    ? jobs.map((j) => ({ ...j, ...scoreOne(j, cv, country, criteria) }))
+    ? jobs.map((j) => ({ ...j, ...scoreOne(j, cv, country, criteria, scoreOpts) }))
         .sort((a, b) => (b.posted_at || 0) - (a.posted_at || 0))
-    : scoreAndSort(jobs, cv, country, criteria);
+    : scoreAndSort(jobs, cv, country, criteria, scoreOpts);
 
   // minfit: show only jobs whose fit score meets the threshold ("fits me").
   const minfit = Number(query.minfit);
@@ -620,13 +632,25 @@ const routes = [
     json(res, 200, {
       ...ai,
       location: await myCountry(ctx.personaId),
+      onsiteCities: (await myOnsiteCities(ctx.personaId)).join(', '),
       fetchMinFit: await fetchMinFit(ctx.personaId),
     });
   }],
 
   ['PUT', /^\/api\/settings$/, async (req, res, ctx) => {
     const body = await readBody(req);
-    if (body.location) await setSetting(ctx.personaId, 'location', String(body.location).trim().slice(0, 60));
+    if (body.location !== undefined) {
+      await setSetting(ctx.personaId, 'location', String(body.location).trim().slice(0, 60));
+    }
+    if (body.onsiteCities !== undefined) {
+      const cities = String(body.onsiteCities)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 20)
+        .join(', ');
+      await setSetting(ctx.personaId, 'onsite_cities', cities.slice(0, 400));
+    }
     if (body.fetchMinFit !== undefined) {
       const v = Number(body.fetchMinFit);
       if (!Number.isFinite(v) || v < 0 || v > 100) return fail(res, 400, 'fetchMinFit must be 0-100');
@@ -635,6 +659,7 @@ const routes = [
     json(res, 200, {
       ...(await aiSettings(ctx.personaId)),
       location: await myCountry(ctx.personaId),
+      onsiteCities: (await myOnsiteCities(ctx.personaId)).join(', '),
       fetchMinFit: await fetchMinFit(ctx.personaId),
     });
   }],
@@ -779,7 +804,7 @@ const routes = [
   // One-time (re)import: parse the master CV into the timeline and persist it.
   ['POST', /^\/api\/cv\/structure\/import$/, async (req, res, ctx) => {
     const markdown = await readMasterCv(ctx.personaId);
-    if (!markdown.trim()) return fail(res, 400, 'master-cv.md is empty — nothing to import');
+    if (!markdown.trim()) return fail(res, 400, 'Your master CV is empty — nothing to import');
     const structure = parseMarkdown(markdown);
     await writeCvStructureFile(ctx.personaId, structure, markdown);
     json(res, 200, { structure, markdown, stale: false });
@@ -802,6 +827,7 @@ const routes = [
       return fail(res, 400, 'Master CV is empty — fill it in on the CV tab before fetching');
     }
     const country = await myCountry(personaId);
+    const scoreOpts = { onsiteCities: await myOnsiteCities(personaId) };
     const minFit = await fetchMinFit(personaId);
     // LinkedIn posts are short prose (100-1,300 chars), not dense skill lists —
     // the fit scorer rates them far lower than board listings with identical
@@ -833,7 +859,7 @@ const routes = [
       for (const j of jobs) {
         const urlHash = hashUrl(j.url);
         const reason = unfitMatch(j, criteria);
-        const fit = scoreOne(j, cv, country, criteria).score?.fit ?? 0;
+        const fit = scoreOne(j, cv, country, criteria, scoreOpts).score?.fit ?? 0;
         if (reason) skipped.flagged++;
         else if (fit < fitBarFor(j.source)) skipped.count++;
         const passes = !reason && fit >= fitBarFor(j.source);
@@ -918,6 +944,9 @@ const routes = [
         // the shared feed already has.
         signal: fetchSignal,
         searchTerms: targetRoleTerms(cv),
+        // Search-based sources also need to know where to look: the requesting
+        // persona's country (LinkedIn guest search), if they set one.
+        locations: country ? [country] : [],
         known: new Set(
           (await q('SELECT source, ext_id FROM vacancies')).map((r) => `${r.source}:${r.ext_id}`)
         ),
@@ -970,7 +999,7 @@ const routes = [
       const nowInvalid = [];
       for (const j of existingNew) {
         if (fetchSignal.aborted) break;
-        const fit = scoreOne(j, cv, country, criteria).score?.fit ?? 0;
+        const fit = scoreOne(j, cv, country, criteria, scoreOpts).score?.fit ?? 0;
         const reason = unfitMatch(j, criteria);
         if (reason || fit < fitBarFor(j.source)) {
           nowInvalid.push({ ...j, _fit: fit, _reason: reason || '' });
@@ -1076,7 +1105,9 @@ const routes = [
     );
     const all = rows.map(vacancyView);
     const criteria = await unfitCriteria(ctx.personaId);
-    const scored = scoreAndSort(all, await readMasterCv(ctx.personaId), await myCountry(ctx.personaId), criteria);
+    const scored = scoreAndSort(all, await readMasterCv(ctx.personaId), await myCountry(ctx.personaId), criteria, {
+      onsiteCities: await myOnsiteCities(ctx.personaId),
+    });
     const doomed = scored.filter((j) => (j.score?.fit ?? 0) < minfit);
 
     if (doomed.length) {
@@ -1625,7 +1656,50 @@ server.on('error', (e) => {
   }
 });
 
-function start() {
+/** Turn a Postgres connection failure into an instruction, not a stack trace. */
+function explainDbFailure(e) {
+  let where = 'DATABASE_URL';
+  try {
+    const u = new URL(process.env.DATABASE_URL);
+    where = `${u.hostname}:${u.port || 5432}${u.pathname}`;
+  } catch {
+    /* keep the generic label */
+  }
+  const code = e?.code;
+  if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT'].includes(code)) {
+    return (
+      `cannot reach Postgres at ${where}\n` +
+      '  Start the bundled one:  docker compose up -d db   (then point DATABASE_URL at port 5433)\n' +
+      '  Or re-run:              npm run setup'
+    );
+  }
+  if (code === '3D000') return `the database in ${where} does not exist — run \`npm run setup\` or create it`;
+  if (code === '28P01' || code === '28000') return `Postgres rejected the role/password for ${where} — run \`npm run setup\``;
+  if (code === '42P01') return `the schema is missing in ${where} — run \`npm run migrate\` (or \`npm run setup\`)`;
+  return `${where}: ${e?.message || e}`;
+}
+
+// Probe the database before accepting traffic: a wrong URL or a missing schema
+// must fail here, with instructions, instead of 500-ing on every request.
+async function checkDatabase(attempts = 5) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      await q('SELECT 1');
+      await q('SELECT 1 FROM schema_migrations LIMIT 1');
+      return;
+    } catch (e) {
+      if (i === attempts) {
+        console.error(`\n[jobhunt] cannot start — ${explainDbFailure(e)}\n`);
+        process.exit(1);
+      }
+      // A freshly started container needs a moment before it accepts clients.
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+
+async function start() {
+  await checkDatabase();
   server.listen(PORT, HOST, () => {
     console.log(`\n  JobHunt running at http://${HOST}:${PORT}\n`);
   });

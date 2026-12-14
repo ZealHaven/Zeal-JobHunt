@@ -61,6 +61,17 @@
   </div>
 
   <main>
+    <div id="aiOnboarding" class="ai-onboarding" hidden>
+      <div class="ai-onboarding-text">
+        <strong>Welcome — add an AI provider to generate CVs &amp; cover letters</strong>
+        <p>Vacancy fetching works without one. Add an OpenAI/Anthropic-compatible API key (or an OpenCode auth export) and generation is ready to use.</p>
+      </div>
+      <div class="ai-onboarding-actions">
+        <button class="btn primary" id="aiOnboardingAdd" type="button">Add AI provider</button>
+        <button class="btn ghost" id="aiOnboardingLater" type="button">Later</button>
+      </div>
+    </div>
+
     <!-- ============================ VACANCIES ============================ -->
     <section id="tab-vacancies" class="panel active">
       <div class="toolbar">
@@ -172,8 +183,8 @@
       </div>
 
       <div class="cv-stale" id="cvStale" hidden>
-        <span>⚠ <b>data/master-cv.md</b> was changed outside the CV tab (e.g. an external edit). Save overwrites it with this timeline.</span>
-        <button class="btn" id="cvReimportBtn">Re-import from file</button>
+        <span>⚠ <b>Your saved master CV</b> was changed outside the CV tab (e.g. by an import). Save overwrites it with this timeline.</span>
+        <button class="btn" id="cvReimportBtn">Re-import from saved CV</button>
       </div>
 
       <!-- ---------- EDIT view ---------- -->
@@ -224,7 +235,7 @@
       <!-- ---------- RAW view ---------- -->
       <div id="cvViewRaw" hidden>
         <div class="card">
-          <p class="hint" style="margin-top:0">Generated from the timeline — the same file scoring, generation and PDF consume (<code>data/master-cv.md</code>). Read-only here; edit the timeline instead.</p>
+          <p class="hint" style="margin-top:0">Generated from the timeline — the same Markdown scoring, generation and PDF consume. Read-only here; edit the timeline instead.</p>
           <textarea class="raw-area" id="cvRawArea" readonly spellcheck="false"></textarea>
         </div>
       </div>
@@ -290,8 +301,11 @@
       </div>
       <div class="card">
         <h3>My location</h3>
-        <p class="hint">Jobs restricted to other countries/regions (e.g. "USA Only", "US time zones", "EU", "not considering candidates needing US work authorization") are rejected at fetch time — they never enter your list. "Worldwide"/"APAC"/"Anywhere" jobs are unaffected. Onsite is always open in <strong>Jakarta, Makkah and Madina</strong> — those locations are never penalized.</p>
-        <input type="text" id="locationInput" placeholder="e.g. Indonesia" style="width:100%" />
+        <p class="hint">Your country decides which postings are reachable: jobs restricted to another country or region ("USA Only", "US time zones", "EU", "not considering candidates needing US work authorization") are rejected at fetch time, while jobs in your country, your region or "Worldwide" pass. Leave it blank to score every location the same.</p>
+        <input type="text" id="locationInput" placeholder="e.g. Germany, United States, Indonesia" style="width:100%" />
+        <h3 style="margin-top:16px">Onsite cities</h3>
+        <p class="hint">Comma-separated cities you will work onsite in, whatever your country (e.g. <em>Jakarta, Makkah, Madinah</em>). Those locations are never penalized.</p>
+        <input type="text" id="onsiteInput" placeholder="Comma-separated, optional" style="width:100%" />
         <h3 style="margin-top:16px">Fetch filter</h3>
         <p class="hint">When fetching vacancies, only jobs scoring at least this fit (against your master CV) are stored. Lower = see more, higher = stricter. 0 disables.</p>
         <input type="number" id="fetchFitInput" min="0" max="100" step="5" style="width:120px" />

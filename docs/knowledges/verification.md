@@ -13,7 +13,7 @@
 | Fetch gate | `npm run gate:fetch` — cache, limiter and distributed lock | PostgreSQL, migrations applied |
 | PDF gate | `npm run gate:pdf` — bounded Chrome worker pool | Chrome/Chromium on `PATH` or `CHROME_PATH` |
 | Privacy gate | `npm run gate:privacy` — export → purge → erase → idempotent erase on a throwaway persona | PostgreSQL, `DATA_ENCRYPTION_KEY` |
-| Smoke | `npm run smoke` — Playwright against the running app | a running JobHunt + Account (for the redirect cases) |
+| Smoke | `npm run smoke` — Playwright against the running app | a running JobHunt + `npx playwright install chromium` once |
 
 Two further gates are intentionally **not** in the chain because they need two live identities:
 
@@ -22,7 +22,7 @@ Two further gates are intentionally **not** in the chain because they need two l
 
 ## Smoke test configuration
 
-`playwright.config.mjs` targets `JOBHUNT_APP` (default `http://127.0.0.1:5101`) and starts the server if needed. The issuer-routing test is skipped unless you provide your own hosts:
+`playwright.config.mjs` derives the target from `.env` (`PORT`, or `JOBHUNT_APP` to override) and starts the server if needed. Two modes are covered: local single-user sign-in (the default from `npm run setup`) and OIDC. The issuer-routing test is skipped unless you provide your own hosts:
 
 ```bash
 JOBHUNT_PUBLIC_HOST=job.example \
@@ -34,13 +34,11 @@ npm run smoke
 
 No host names are baked into the test suite. The OIDC issuer values in `.env` must match what Account advertises for those hosts.
 
-The smoke suite assumes OIDC/anonymous-visitor behaviour, so run it with local sign-in off:
+Playwright browsers are not downloaded by `npm install`; install them once:
 
 ```bash
-JOBHUNT_LOCAL_AUTH=0 npm run smoke
+npx playwright install chromium
 ```
-
-`npm run setup` enables `JOBHUNT_LOCAL_AUTH=1` for fresh clones, so remember to override it for verification runs.
 
 ## Pre-commit protection
 

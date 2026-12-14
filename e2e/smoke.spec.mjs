@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { localAuthEnabled } from './env.mjs';
 
 test('health endpoint is open', async ({ request }) => {
   const res = await request.get('/api/health');
@@ -39,10 +40,16 @@ test('settings shell exposes per-account AI providers', async ({ request }) => {
   expect(html).not.toContain('opencode-go models');
 });
 
-test('an anonymous visit is handed to Zeal Account', async ({ page }) => {
+test('an anonymous visit is signed in locally or handed to Zeal Account', async ({ page }) => {
   // The SPA loads, its first /api call 401s, and app.js sends the browser to
-  // /auth/login, which redirects to the Account issuer.
+  // /auth/login. With OIDC that redirects to the Account issuer; in local
+  // single-user mode it creates the session and returns to the app.
   await page.goto('/');
+  if (localAuthEnabled()) {
+    await expect(page.getByRole('button', { name: /Vacancies/i })).toBeVisible({ timeout: 20_000 });
+    expect(page.url()).not.toMatch(/account\./i);
+    return;
+  }
   await page.waitForURL(/(\/auth\/login|account\.)/i, { timeout: 20_000 });
   expect(page.url()).toMatch(/(auth\/login|account\.)/i);
 });
