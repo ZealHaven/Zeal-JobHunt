@@ -141,6 +141,20 @@ function writeEnvValue(key, value) {
 }
 
 async function tryConnect(url) {
+  if (/^(sqlite:|file:)/i.test(String(url || '').trim())) {
+    try {
+      const { resolveSqlitePath } = await import('../lib/db.js');
+      const { DatabaseSync } = await import('node:sqlite');
+      const dbPath = resolveSqlitePath(url);
+      if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      const db = new DatabaseSync(dbPath);
+      db.prepare('SELECT 1').get();
+      db.close();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 4000 });
   try {
     await client.connect();
@@ -349,16 +363,16 @@ async function aiProviderWizard() {
   }
 
   applyEnvForDb(envCfg);
-  let pool;
+  let closeDb;
   try {
     const db = await import('../lib/db.js');
-    pool = db.pool;
+    closeDb = db.closeDb;
     const { importEnvProvider } = await import('./import-ai-env.mjs');
 
     // FK target for the provider row (first local sign-in creates it too).
     await ensureLocalPersona(db);
     const existing = await db.q1(
-      'SELECT COUNT(*)::int AS n FROM ai_providers WHERE persona_id = ?', ['local']
+      'SELECT COUNT(*) AS n FROM ai_providers WHERE persona_id = ?', ['local']
     );
     if (Number(existing?.n || 0) > 0) {
       ok('AI provider already configured for the local account');
@@ -417,7 +431,7 @@ async function aiProviderWizard() {
     warn(`AI wizard skipped (${e.message}) — add a provider later via Settings → AI providers`);
     return true;
   } finally {
-    await pool?.end().catch(() => {});
+    await closeDb?.().catch(() => {});
   }
 }
 
