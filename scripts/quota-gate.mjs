@@ -5,7 +5,7 @@
 // outage (429/404) silently burns the account's quota. Uses a throwaway
 // persona; no provider credentials or network calls.
 import crypto from 'node:crypto';
-import { q, q1, pool, setSetting } from '../lib/db.js';
+import { q, q1, closeDb, setSetting } from '../lib/db.js';
 import { reserveGeneration, refundGeneration } from '../lib/quota.js';
 import { generateDocument } from '../lib/ai.js';
 
@@ -54,7 +54,7 @@ try {
   console.error(`  FAIL unexpected: ${e.stack || e.message}`);
 } finally {
   await q('DELETE FROM personas WHERE sub = ?', [sub]).catch(() => {});
-  await pool.end().catch(() => {});
+  await closeDb().catch(() => {});
 }
 
 console.log(`\n${failed === 0 ? 'ALL QUOTA CHECKS PASSED' : `${failed} CHECK(S) FAILED`}`);

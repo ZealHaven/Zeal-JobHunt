@@ -37,10 +37,11 @@
     "gate:fetch": "node --env-file-if-exists=.env scripts/fetch-gate.mjs",
     "gate:pdf": "node scripts/pdf-gate.mjs",
     "gate:privacy": "node --env-file-if-exists=.env scripts/privacy-gate.mjs",
+    "gate:sqlite": "node scripts/sqlite-gate.mjs",
     "secret-scan": "node scripts/secret-scan.mjs --all",
     "check:syntax": "node scripts/check-syntax.mjs",
     "smoke": "playwright test",
-    "verify": "npm run secret-scan && npm run check:syntax && npm run opencode-gate && npm run gate:ai && npm run gate:ai-import && npm run gate:quota && npm run gate:fetch && npm run gate:pdf && npm run gate:privacy && npm run smoke"
+    "verify": "npm run secret-scan && npm run check:syntax && npm run opencode-gate && npm run gate:sqlite && npm run gate:ai && npm run gate:ai-import && npm run gate:quota && npm run gate:fetch && npm run gate:pdf && npm run gate:privacy && npm run smoke"
   },
   "engines": {
     "node": ">=22"
