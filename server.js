@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { q, q1, withTransaction, docsDir, getSetting, setSetting } from './lib/db.js';
+import { q, q1, withTransaction, docsDir, getSetting, setSetting, isSqlite, resolveSqlitePath } from './lib/db.js';
 import { encrypt, decrypt } from './lib/crypto.js';
 import { parseMarkdown, renderMarkdown, validateStructure, STRUCT_VERSION } from './lib/cv.js';
 import { fetchAllSources } from './lib/sources.js';
@@ -438,16 +438,13 @@ async function storeJobs(jobs) {
   for (const j of jobs) {
     const urlHash = hashUrl(j.url);
     try {
-      const existed = await q1('SELECT 1 FROM vacancies WHERE source = ? AND ext_id = ?', [j.source, j.ext_id]);
-      await q(
+      const inserted = await q1(
         `INSERT INTO vacancies
            (source, ext_id, title, company, location, salary, salary_min, salary_max, remote_kind,
             url, tags, description, posted_at, fetched_at, url_hash)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (source, ext_id) DO UPDATE SET
-           salary = EXCLUDED.salary, salary_min = EXCLUDED.salary_min, salary_max = EXCLUDED.salary_max,
-           remote_kind = EXCLUDED.remote_kind,
-           posted_at = COALESCE(EXCLUDED.posted_at, vacancies.posted_at)`,
+         ON CONFLICT (source, ext_id) DO NOTHING
+         RETURNING id`,
         [
           j.source,
           j.ext_id,
@@ -466,7 +463,25 @@ async function storeJobs(jobs) {
           urlHash,
         ]
       );
-      if (!existed) fresh.add(urlHash);
+      if (inserted) {
+        fresh.add(urlHash);
+      } else {
+        await q(
+          `UPDATE vacancies
+              SET salary = ?, salary_min = ?, salary_max = ?, remote_kind = ?,
+                  posted_at = COALESCE(?, posted_at)
+            WHERE source = ? AND ext_id = ?`,
+          [
+            j.salary,
+            j.salaryMin ?? null,
+            j.salaryMax ?? null,
+            j.remoteKind ?? 'unknown',
+            j.posted_at,
+            j.source,
+            j.ext_id,
+          ]
+        );
+      }
     } catch (e) {
       // Same URL already in the feed under another source — the old
       // INSERT OR IGNORE skipped it too.
@@ -1646,14 +1661,18 @@ server.on('error', (e) => {
   }
 });
 
-/** Turn a Postgres connection failure into an instruction, not a stack trace. */
+/** Turn a database connection/schema failure into an instruction, not a stack trace. */
 function explainDbFailure(e) {
   let where = 'DATABASE_URL';
-  try {
-    const u = new URL(process.env.DATABASE_URL);
-    where = `${u.hostname}:${u.port || 5432}${u.pathname}`;
-  } catch {
-    /* keep the generic label */
+  if (isSqlite) {
+    where = resolveSqlitePath(process.env.DATABASE_URL);
+  } else {
+    try {
+      const u = new URL(process.env.DATABASE_URL);
+      where = `${u.hostname}:${u.port || 5432}${u.pathname}`;
+    } catch {
+      /* keep the generic label */
+    }
   }
   const code = e?.code;
   if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT'].includes(code)) {

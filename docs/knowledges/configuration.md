@@ -36,7 +36,7 @@ Login uses a BFF pattern: state/nonce/PKCE verifier and tokens stay server-side;
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection string, e.g. `postgres://user:pass@127.0.0.1:5432/jobhunt`. |
+| `DATABASE_URL` | PostgreSQL connection string (`postgres://user:pass@127.0.0.1:5432/jobhunt`), or a local SQLite file URL (`file:data/jobhunt.db` / `sqlite:data/jobhunt.db`, requires Node ≥ 22.13). |
 | `DATA_ENCRYPTION_KEY` | AES-256-GCM key (32 random bytes as hex: `openssl rand -hex 32`) for master CVs and provider credentials at rest. |
 
 Generated documents are written under `data/generated/<persona-id>/`. The master CV and its timeline live in Postgres (`cv_master`, `cv_structure`), encrypted with `DATA_ENCRYPTION_KEY`. `data/` is git-ignored.

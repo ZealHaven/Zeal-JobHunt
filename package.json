@@ -44,7 +44,7 @@
     "verify": "npm run secret-scan && npm run check:syntax && npm run opencode-gate && npm run gate:sqlite && npm run gate:ai && npm run gate:ai-import && npm run gate:quota && npm run gate:fetch && npm run gate:pdf && npm run gate:privacy && npm run smoke"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "dependencies": {
     "pg": "^8.23.1"

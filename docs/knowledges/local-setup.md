@@ -4,8 +4,8 @@
 
 | Requirement | Notes |
 |---|---|
-| Node.js ≥ 22 | Built-in `fetch`; `npm install` pulls `pg` (runtime) and Playwright (dev). |
-| PostgreSQL | Use an existing server or the bundled compose file (step 2). |
+| Node.js ≥ 22.13 | Built-in `fetch` and `node:sqlite`; `npm install` pulls `pg` (runtime) and Playwright (dev). |
+| PostgreSQL or SQLite | Use an existing Postgres server, the bundled compose file, or built-in SQLite (`DATABASE_URL=file:data/jobhunt.db`, step 2). |
 | Chrome / Chromium | Only for PDF export. Without it, CVs fall back to Markdown download. |
 | `opencode` v2 | Only for CV/letter generation. Set `OPENCODE_BIN` if it is not on `PATH`. |
 | Zeal Account | Only for shared/multi-user deployments. Local use needs no Account. |
@@ -48,6 +48,8 @@ docker compose up -d db        # or answer "y" in the wizard
 ```
 
 It listens on `127.0.0.1:5433` (5432 is often taken). The wizard rewrites `DATABASE_URL` in `.env` to `postgres://jobhunt:jobhunt@127.0.0.1:5433/jobhunt`, waits for the container and then applies migrations — no manual edit needed.
+
+For a single-host local install without Postgres or Docker, set `DATABASE_URL=file:data/jobhunt.db` in `.env` and run `npm run setup` (or `npm run migrate`). It uses Node's built-in `node:sqlite` (Node ≥ 22.13) with no extra dependencies.
 
 ## 3. Run
 

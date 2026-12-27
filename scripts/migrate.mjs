@@ -17,10 +17,12 @@ if (!url) {
 }
 
 const {
-  isSqlite, q, getSqliteDb, toSqliteMigrationSql, closeDb,
+  isSqlite, q, withTransaction, getSqliteDb, toSqliteMigrationSql, closeDb,
 } = await import('../lib/db.js');
 
-const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
+const files = fs.readdirSync(DIR)
+  .filter((f) => f.endsWith('.sql') && !f.endsWith('.sqlite.sql'))
+  .sort();
 const statusOnly = process.argv.includes('--status');
 
 if (isSqlite) {
@@ -40,15 +42,18 @@ if (isSqlite) {
     }
     if (isApplied) continue;
     pending++;
-    const sql = toSqliteMigrationSql(fs.readFileSync(path.join(DIR, file), 'utf8'));
+    const sidecarPath = path.join(DIR, file.replace(/\.sql$/, '.sqlite.sql'));
+    let sql;
     try {
-      db.exec('BEGIN IMMEDIATE');
-      db.exec(sql);
-      await q('INSERT INTO schema_migrations (filename, applied_at) VALUES (?, ?)', [file, Date.now()]);
-      db.exec('COMMIT');
+      sql = fs.existsSync(sidecarPath)
+        ? fs.readFileSync(sidecarPath, 'utf8')
+        : toSqliteMigrationSql(fs.readFileSync(path.join(DIR, file), 'utf8'), file);
+      await withTransaction(async () => {
+        db.exec(sql);
+        await q('INSERT INTO schema_migrations (filename, applied_at) VALUES (?, ?)', [file, Date.now()]);
+      });
       console.log(`applied  ${file}`);
     } catch (e) {
-      try { db.exec('ROLLBACK'); } catch {}
       console.error(`FAILED   ${file}: ${e.message}`);
       await closeDb();
       process.exit(1);
