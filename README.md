@@ -5,7 +5,7 @@
 
 Self-hosted job-hunting assistant. It fetches vacancies from public job boards, scores them against your own master CV, and generates a tailored CV (PDF) and cover letter using an AI provider you configure for your account.
 
-Your vacancies, notes and generated documents live in your own Postgres database. The app does make outbound requests: job sources are fetched from their public endpoints, login uses your Zeal Account instance, and CV/letter generation sends your master CV and the job text to the AI provider you selected. Nothing is sent to the project maintainers.
+Your vacancies, notes and generated documents live in your own PostgreSQL or local SQLite database. The app does make outbound requests: job sources are fetched from their public endpoints, login uses your Zeal Account instance, and CV/letter generation sends your master CV and the job text to the AI provider you selected. Nothing is sent to the project maintainers.
 
 ## Features
 
@@ -19,7 +19,7 @@ Your vacancies, notes and generated documents live in your own Postgres database
 
 ## Requirements
 
-- Node.js ≥ 22 (built-in `fetch`) and PostgreSQL. The only runtime dependency is `pg`.
+- Node.js ≥ 22.13 (built-in `fetch` and `node:sqlite`) and either PostgreSQL or SQLite (`DATABASE_URL=file:data/jobhunt.db`). The only runtime dependency is `pg`.
 - [`opencode`](https://opencode.ai) v2 on the server (`OPENCODE_BIN` if not on `PATH`) for AI generation. Each account adds its own provider in Settings.
 - Google Chrome or Chromium for CV → PDF export (`google-chrome` on `PATH`, or set `CHROME_PATH`). Without it, CVs are downloadable as Markdown instead.
 - A [Zeal Account](https://github.com/ZealHaven/Zeal-Account) instance only for shared or multi-user deployments. A fresh clone runs as a single local user without one.
@@ -36,7 +36,7 @@ npm start
 
 Open <http://127.0.0.1:5101>. No Account instance is needed: `npm run setup` enables local single-user sign-in (`JOBHUNT_LOCAL_AUTH=1`), which is loopback-only. On first use: build your master CV in the CV tab, set your country in Settings, add an AI provider in Settings, then click **Update vacancies**. Full walkthrough: [local setup](docs/knowledges/local-setup.md).
 
-Postgres is the only external service. If you do not have one, answer "y" when `npm run setup` offers the bundled instance — it starts Docker Postgres on port 5433 and points `DATABASE_URL` at it.
+Postgres is the default for shared deployments. If you do not have one, answer "y" when `npm run setup` offers the bundled instance — it starts Docker Postgres on port 5433 and points `DATABASE_URL` at it. For a zero-dependency single-host install without Postgres or Docker, set `DATABASE_URL=file:data/jobhunt.db` in `.env` before running `npm run setup`.
 
 For a shared deployment, set `JOBHUNT_LOCAL_AUTH=0` and configure `OIDC_*` against your Account instance; see [local setup](docs/knowledges/local-setup.md#shared-multi-user-deployment).
 

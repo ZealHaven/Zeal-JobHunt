@@ -15,7 +15,12 @@ export default defineConfig({
   timeout: 30_000,
   fullyParallel: true,
   reporter: [['list']],
-  use: { baseURL: APP, headless: true, ignoreHTTPSErrors: true },
+  use: {
+    baseURL: APP,
+    headless: true,
+    ignoreHTTPSErrors: true,
+    screenshot: { mode: 'on', fullPage: true },
+  },
   webServer: {
     command: 'node --env-file-if-exists=.env server.js',
     url: `${APP}/api/health`,

@@ -7,7 +7,7 @@
 // the provider, encrypts the key, and makes it the persona's default provider.
 // Idempotent: re-runs update the same labelled row. Never prints the key.
 import { pathToFileURL } from 'node:url';
-import { q1, pool } from '../lib/db.js';
+import { q1, closeDb } from '../lib/db.js';
 import {
   normalizeBaseUrl, assertSafeBaseUrl, discoverModels,
   createProvider, updateProvider, setDefaultProvider, listProviderRows,
@@ -124,5 +124,5 @@ async function main() {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   main()
     .catch((e) => { console.error(`import-ai-env: ${e.message}`); process.exitCode = 1; })
-    .finally(() => pool.end().catch(() => {}));
+    .finally(() => closeDb().catch(() => {}));
 }

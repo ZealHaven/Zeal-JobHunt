@@ -12,8 +12,8 @@ to see or control every change.
 
 | Requirement | Notes |
 |---|---|
-| Node.js ≥ 22 | `node -v` — the app uses the built-in `fetch`. |
-| PostgreSQL | An existing server, or Docker for the bundled one (step 3). |
+| Node.js ≥ 22.13 | `node -v` — the app uses built-in `fetch` and `node:sqlite` (unflagged from 22.13). |
+| PostgreSQL or SQLite | An existing Postgres server, Docker for the bundled one, or built-in SQLite via `file:`/`sqlite:` URL (step 3). |
 | Chrome / Chromium | Optional. Needed for CV → PDF; without it CVs download as Markdown. Set `CHROME_PATH` if it is not on `PATH`. |
 | `opencode` v2 | Optional. Needed for CV / cover-letter generation. Set `OPENCODE_BIN` if it is not on `PATH`. |
 | Zeal Account | Not needed for a local single-user install. Only for shared deployments (last section). |
@@ -43,6 +43,8 @@ PORT=5101
 HOST=127.0.0.1              # loopback only; required while JOBHUNT_LOCAL_AUTH=1
 JOBHUNT_LOCAL_AUTH=1        # single local user, no password, no Account
 DATABASE_URL=postgres://jobhunt:choose-a-password@127.0.0.1:5432/jobhunt
+# Or for zero-dependency local SQLite (no Postgres/Docker needed):
+# DATABASE_URL=file:data/jobhunt.db
 DATA_ENCRYPTION_KEY=<the 64 hex characters from openssl>
 ```
 
@@ -50,7 +52,7 @@ Every other value has a safe default; the full list is in
 [configuration](docs/knowledges/configuration.md).
 
 > **Keep `.env` safe and backed up.** `DATA_ENCRYPTION_KEY` encrypts your master
-> CV and provider credentials in Postgres. If it is lost, that data cannot be
+> CV and provider credentials in the database. If it is lost, that data cannot be
 > decrypted — even with a database backup.
 
 > **Shell variables win over `.env`.** `node --env-file` does not override an
@@ -88,6 +90,16 @@ Wait until it accepts connections:
 docker compose ps          # STATUS: healthy
 ```
 
+### Option C — local SQLite (no external database)
+
+Requires Node.js ≥ 22.13 (uses the built-in `node:sqlite` module; no extra packages). Point `DATABASE_URL` at a local file in `.env`:
+
+```dotenv
+DATABASE_URL=file:data/jobhunt.db
+```
+
+`npm run migrate` (or `npm run setup`) creates the file and parent directory automatically. Recommended for single-host personal installs; use PostgreSQL for multi-user or multi-process deployments.
+
 ## 4. Apply migrations
 
 ```bash
@@ -109,7 +121,7 @@ npm start
 
 Open <http://127.0.0.1:5101>.
 
-The server checks Postgres and the schema before listening. If something is
+The server checks the database and schema before listening. If something is
 wrong it exits with an instruction instead of serving errors:
 
 | Message | Fix |
@@ -144,9 +156,9 @@ npx playwright install chromium   # once per machine
 npm run verify
 ```
 
-That runs the secret scan, syntax check, the database/AI/PDF/privacy gates and
+That runs the secret scan, syntax check, the SQLite/database/AI/PDF/privacy gates and
 the Playwright smoke suite. Locally it ends with `10 passed, 1 skipped`; the
-skipped test needs two OIDC hosts. Gates need Postgres and Chrome; see
+skipped test needs two OIDC hosts. Database gates work on either PostgreSQL or SQLite; see
 [verification](docs/knowledges/verification.md) for what each one requires.
 
 ## Shared (multi-user) deployment

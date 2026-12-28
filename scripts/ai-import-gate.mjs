@@ -2,7 +2,7 @@
 // Plan 4 import gate: copies a fake server env into a throwaway persona,
 // proves encryption, default selection and idempotency. No real provider key.
 import http from 'node:http';
-import { q, q1, pool } from '../lib/db.js';
+import { q, q1, closeDb } from '../lib/db.js';
 import { decrypt } from '../lib/crypto.js';
 import { importEnvProvider, envConfig } from './import-ai-env.mjs';
 
@@ -52,7 +52,7 @@ try {
 
   const second = await importEnvProvider({ personaId: sub, cfg });
   ok(second.id === first.id && second.updated === true, 're-run updates the same row');
-  const count = Number((await q1('SELECT COUNT(*)::int AS n FROM ai_providers WHERE persona_id = ?', [sub]))?.n || 0);
+  const count = Number((await q1('SELECT COUNT(*) AS n FROM ai_providers WHERE persona_id = ?', [sub]))?.n || 0);
   ok(count === 1, 're-run does not duplicate the provider', String(count));
 
   const noKey = await q1('SELECT api_key_enc FROM ai_providers WHERE persona_id = ?', [sub]);
@@ -63,7 +63,7 @@ try {
 } finally {
   server.close();
   await q('DELETE FROM personas WHERE sub = ?', [sub]).catch(() => {});
-  await pool.end().catch(() => {});
+  await closeDb().catch(() => {});
 }
 
 console.log(`\n${failed === 0 ? 'ALL AI IMPORT CHECKS PASSED' : `${failed} CHECK(S) FAILED`}`);

@@ -25,6 +25,7 @@ jobs:
       - run: npm run secret-scan
       - run: npm run check:syntax
       - run: npm run opencode-gate
+      - run: npm run gate:sqlite
 
       # Fetch and verify declared agent skills (sources must be public).
       - run: npm run skills

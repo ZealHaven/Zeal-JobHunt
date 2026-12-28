@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { q, q1, pool, docsDir, getSetting, setSetting } from './lib/db.js';
+import { q, q1, withTransaction, docsDir, getSetting, setSetting, isSqlite, resolveSqlitePath } from './lib/db.js';
 import { encrypt, decrypt } from './lib/crypto.js';
 import { parseMarkdown, renderMarkdown, validateStructure, STRUCT_VERSION } from './lib/cv.js';
 import { fetchAllSources } from './lib/sources.js';
@@ -438,16 +438,13 @@ async function storeJobs(jobs) {
   for (const j of jobs) {
     const urlHash = hashUrl(j.url);
     try {
-      const row = await q1(
+      const inserted = await q1(
         `INSERT INTO vacancies
            (source, ext_id, title, company, location, salary, salary_min, salary_max, remote_kind,
             url, tags, description, posted_at, fetched_at, url_hash)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (source, ext_id) DO UPDATE SET
-           salary = EXCLUDED.salary, salary_min = EXCLUDED.salary_min, salary_max = EXCLUDED.salary_max,
-           remote_kind = EXCLUDED.remote_kind,
-           posted_at = COALESCE(EXCLUDED.posted_at, vacancies.posted_at)
-         RETURNING (xmax = 0) AS inserted`,
+         ON CONFLICT (source, ext_id) DO NOTHING
+         RETURNING id`,
         [
           j.source,
           j.ext_id,
@@ -466,9 +463,25 @@ async function storeJobs(jobs) {
           urlHash,
         ]
       );
-      // xmax = 0 ⇔ the row was inserted, not updated (per-persona state
-      // lives in vacancy_state, so an update never touches visibility).
-      if (row?.inserted) fresh.add(urlHash);
+      if (inserted) {
+        fresh.add(urlHash);
+      } else {
+        await q(
+          `UPDATE vacancies
+              SET salary = ?, salary_min = ?, salary_max = ?, remote_kind = ?,
+                  posted_at = COALESCE(?, posted_at)
+            WHERE source = ? AND ext_id = ?`,
+          [
+            j.salary,
+            j.salaryMin ?? null,
+            j.salaryMax ?? null,
+            j.remoteKind ?? 'unknown',
+            j.posted_at,
+            j.source,
+            j.ext_id,
+          ]
+        );
+      }
     } catch (e) {
       // Same URL already in the feed under another source — the old
       // INSERT OR IGNORE skipped it too.
@@ -486,9 +499,7 @@ async function storeJobs(jobs) {
  */
 async function scrapVacancies(personaId, jobs) {
   if (!jobs || !jobs.length) return 0;
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+  await withTransaction(async (client) => {
     for (const j of jobs) {
       await q(
         `INSERT INTO scrapped (persona_id, url_hash, title, company, fit, scrapped_at, reason)
@@ -509,13 +520,7 @@ async function scrapVacancies(personaId, jobs) {
       await q('UPDATE docs SET vacancy_id = NULL WHERE vacancy_id = ? AND persona_id = ?', [j.id, personaId], client);
       await q('DELETE FROM vacancy_state WHERE vacancy_id = ? AND persona_id = ?', [j.id, personaId], client);
     }
-    await client.query('COMMIT');
-  } catch (e) {
-    await client.query('ROLLBACK');
-    throw e;
-  } finally {
-    client.release();
-  }
+  });
   return jobs.length;
 }
 
@@ -1656,14 +1661,18 @@ server.on('error', (e) => {
   }
 });
 
-/** Turn a Postgres connection failure into an instruction, not a stack trace. */
+/** Turn a database connection/schema failure into an instruction, not a stack trace. */
 function explainDbFailure(e) {
   let where = 'DATABASE_URL';
-  try {
-    const u = new URL(process.env.DATABASE_URL);
-    where = `${u.hostname}:${u.port || 5432}${u.pathname}`;
-  } catch {
-    /* keep the generic label */
+  if (isSqlite) {
+    where = resolveSqlitePath(process.env.DATABASE_URL);
+  } else {
+    try {
+      const u = new URL(process.env.DATABASE_URL);
+      where = `${u.hostname}:${u.port || 5432}${u.pathname}`;
+    } catch {
+      /* keep the generic label */
+    }
   }
   const code = e?.code;
   if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT'].includes(code)) {

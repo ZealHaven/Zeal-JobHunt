@@ -17,9 +17,10 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import readline from 'node:readline';
+import { isSqliteUrl, resolveSqlitePath, loadNodeSqlite } from '../lib/sqlite-path.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ENV = path.join(ROOT, '.env');
+const ENV = process.env.JOBHUNT_ENV_FILE ? path.resolve(process.env.JOBHUNT_ENV_FILE) : path.join(ROOT, '.env');
 const EXAMPLE = path.join(ROOT, '.env.example');
 
 let failed = false;
@@ -92,9 +93,9 @@ console.log('\n🚀 JobHunt Guided Setup\n');
 // ============================================================
 // Step 1: Node version
 // ============================================================
-const major = Number(process.versions.node.split('.')[0]);
-if (major >= 22) ok(`Node ${process.versions.node}`);
-else bad(`Node ${process.versions.node} is too old — JobHunt needs Node >= 22`);
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major > 22 || (major === 22 && minor >= 13)) ok(`Node ${process.versions.node}`);
+else bad(`Node ${process.versions.node} is too old — JobHunt needs Node >= 22.13`);
 
 // ============================================================
 // Step 2: .env
@@ -141,6 +142,19 @@ function writeEnvValue(key, value) {
 }
 
 async function tryConnect(url) {
+  if (isSqliteUrl(url)) {
+    try {
+      const { DatabaseSync } = await loadNodeSqlite();
+      const dbPath = resolveSqlitePath(url);
+      if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      const db = new DatabaseSync(dbPath);
+      db.prepare('SELECT 1').get();
+      db.close();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 4000 });
   try {
     await client.connect();
@@ -215,6 +229,10 @@ async function checkDb() {
     ok(`database reachable — ${maskUrl(dbUrl)}`);
     return true;
   }
+  if (isSqliteUrl(dbUrl)) {
+    bad(`cannot open SQLite database — ${first.error.message}`);
+    return false;
+  }
   const failedBefore = failed;
   bad(`cannot reach Postgres — ${dbDetail(first.error)}`);
 
@@ -240,7 +258,7 @@ async function checkDb() {
 // ============================================================
 async function runMigrations() {
   if (! (await checkDb())) return false;
-  const run = spawnSync(process.execPath, ['--env-file-if-exists=.env', 'scripts/migrate.mjs'], {
+  const run = spawnSync(process.execPath, [`--env-file-if-exists=${ENV}`, 'scripts/migrate.mjs'], {
     cwd: ROOT,
     stdio: 'inherit',
   });
@@ -349,16 +367,16 @@ async function aiProviderWizard() {
   }
 
   applyEnvForDb(envCfg);
-  let pool;
+  let closeDb;
   try {
     const db = await import('../lib/db.js');
-    pool = db.pool;
+    closeDb = db.closeDb;
     const { importEnvProvider } = await import('./import-ai-env.mjs');
 
     // FK target for the provider row (first local sign-in creates it too).
     await ensureLocalPersona(db);
     const existing = await db.q1(
-      'SELECT COUNT(*)::int AS n FROM ai_providers WHERE persona_id = ?', ['local']
+      'SELECT COUNT(*) AS n FROM ai_providers WHERE persona_id = ?', ['local']
     );
     if (Number(existing?.n || 0) > 0) {
       ok('AI provider already configured for the local account');
@@ -417,7 +435,7 @@ async function aiProviderWizard() {
     warn(`AI wizard skipped (${e.message}) — add a provider later via Settings → AI providers`);
     return true;
   } finally {
-    await pool?.end().catch(() => {});
+    await closeDb?.().catch(() => {});
   }
 }
 

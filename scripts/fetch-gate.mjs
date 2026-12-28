@@ -4,24 +4,19 @@
 // Assumes migrations applied (0004_fetch_cache.sql).
 
 import assert from 'node:assert';
-import pg from 'pg';
+import { q, closeDb } from '../lib/db.js';
 import { createLimiter } from '../lib/rate-limit.js';
 import { acquireFetchLock, releaseFetchLock } from '../lib/fetch-lock.js';
 import { getCached, setCached, clearCached } from '../lib/fetch-cache.js';
 
 // ---- DB helper ---------------------------------------------------------
-const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) { console.error('DATABASE_URL not set'); process.exit(1); }
-const client = new pg.Client({ connectionString: DATABASE_URL });
-await client.connect();
-
 // clean test keys (prefix 'gate-test-')
 async function cleanKeys() {
-  await client.query(
+  await q(
     `DELETE FROM source_cache WHERE source_key LIKE 'gate-test-%'`,
     []
   );
-  await client.query(
+  await q(
     `DELETE FROM fetch_locks WHERE slot LIKE 'gate-test-%'`,
     []
   );
@@ -124,6 +119,6 @@ const MIN_INTERVAL_MS = Number(process.env.FETCH_MIN_INTERVAL_MS) || 1500;
     process.exit(1);
   } finally {
     await cleanKeys();
-    await client.end();
+    await closeDb();
   }
 })();
